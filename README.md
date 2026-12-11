@@ -36,8 +36,10 @@ total), while both M7 stock images use one 48-byte entry per position (161
 total).
 `make led-test led-test-rt led-test-plus` checks all three mappings. Stock
 firmware traces establish the M7 frame length and encoding, but
-the i.MX LED transport and physical channel order are still being
-verified; the M7 app does not yet drive LEDs.
+`hal_led_frame_imx_encode()` reproduces the stock 161-entry wire format;
+its host test can also compare against a local raw PlayEmu capture. The i.MX
+SPI/DMA transport and physical channel order are still being verified; the
+M7 app does not yet drive LEDs.
 
 ## Layout
 
