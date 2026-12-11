@@ -56,6 +56,11 @@ still need validation.
 The command-list, RAM_G font-upload and video writers now use a shared
 board-selected EVE byte transport, and compile for K66, RT and Play+.
 
+`make midi-probes-emulator-test` checks the RT/Play+ LPUART4 DIN MIDI
+backend through the public `hal_midi_uart_*` API. Both emulated boards
+transmit a note, receive three bytes through IRQ 23, and parse a CC. The
+physical DIN jacks and transmit polarity have not been measured.
+
 `make exception-probes-emulator-test` verifies the M7 writable vector table,
 PendSV request, and board-mapped interrupt priority API on both boards.
 These replace the composer's direct NVIC writes; the app still needs its

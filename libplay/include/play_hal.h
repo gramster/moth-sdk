@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* play_hal.h -- libplay core API for the MK66-based Play hardware.
+/* play_hal.h -- libplay core API for the Play hardware family.
  *
  *   hal_init()          clocks, watchdog, USB, SDRAM, panel input, SysTick
  *                       (called by startup.c before main())
@@ -11,7 +11,7 @@
  * Peripheral-specific APIs have their own headers (hal_keypad.h,
  * hal_leds.h, hal_knobs15.h, hal_encoder.h, hal_timer.h, hal_ui.h,
  * hal_midi_uart.h, hal_usb_midi.h, ...).  Diagnostics exposed over USB are
- * in hal_debug.h.  Register definitions are in mk66_regs.h.
+ * in hal_debug.h. Board register definitions stay in the selected backend.
  */
 #pragma once
 #include <stdbool.h>

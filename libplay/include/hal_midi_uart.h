@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-/* hal_midi_uart.h -- UART4 DIN MIDI driver (the only UART4 register owner).
+/* hal_midi_uart.h -- DIN MIDI driver (UART4 on K66, LPUART4 on RT/Play+).
  *
- * Sets C3=0x10 (TXINV) because the DIN MIDI TX line is inverted in the UART.
+ * The K66 backend sets C3.TXINV for its board wiring.
  *
  * RX: the IRQ pushes bytes into a 512-byte ring; hal_midi_uart_poll() feeds
  * them to the shared midi_parser_t.  TX: hal_midi_uart_send() encodes a
@@ -33,7 +33,7 @@ typedef struct {
 } hal_midi_uart_stats_t;
 
 void hal_midi_uart_init(void);
-void hal_midi_uart_handler(void);       /* IRQ66, installed in the RAM table */
+void hal_midi_uart_handler(void);       /* installed in the writable vector table */
 int  hal_midi_uart_send(const midi_msg_t *m);  /* 0, or -1 if TX is full */
 int  hal_midi_uart_poll(midi_msg_t *out);      /* 1 if a message was read */
 void hal_midi_uart_stats(hal_midi_uart_stats_t *s);

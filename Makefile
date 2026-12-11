@@ -467,3 +467,30 @@ exception-probes-emulator-test: exception-probes
 	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
 		--images build/exception-probes --extra 1346719300
 .PHONY: exception-probes-emulator-test
+
+# DIN MIDI on LPUART4 through the public queue/parser API.
+IMX_MIDI_SRC := libplay/boards/imx/startup.S \
+                libplay/boards/imx/midi_probe.c \
+                libplay/boards/imx/hal_midi_uart_imx.c \
+                libplay/boards/imx/hal_exception_imx.c \
+                libplay/boards/imx/hal_irq_priority_imx.c \
+                libplay/boards/imx/hal_time_imx.c \
+                libplay/src/midi.c libplay/src/hal_board.c
+build/midi-probes/probe-rt.elf: $(IMX_MIDI_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_MIDI_SRC) -lc -lgcc -o $@
+build/midi-probes/probe-plus.elf: $(IMX_MIDI_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_MIDI_SRC) -lc -lgcc -o $@
+build/midi-probes/probe-%.bin: build/midi-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+midi-probes: build/midi-probes/probe-rt.bin build/midi-probes/probe-plus.bin
+.PHONY: midi-probes
+midi-probes-emulator-test: midi-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_midi_probes.py --qemu $(PLAYEMU_QEMU)
+.PHONY: midi-probes-emulator-test

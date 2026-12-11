@@ -67,6 +67,16 @@ void (*hal_get_exception_handler(hal_exception exc))(void)
     return (void (*)(void))(uintptr_t)vectors[n];
 }
 
+int hal_irq_imx_set_handler(unsigned irq, void (*handler)(void))
+{
+    if (irq >= VECTOR_COUNT - 16u) return -1;
+    hal_exception_imx_init();
+    if (!handler) handler = Default_Handler;
+    vectors[16u + irq] = (uint32_t)(uintptr_t)handler;
+    __asm volatile("dsb\n isb" ::: "memory");
+    return 0;
+}
+
 void hal_pendsv_request(void)
 {
     ICSR = 1u << 28;
