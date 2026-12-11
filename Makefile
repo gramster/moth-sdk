@@ -296,3 +296,27 @@ keypad-probes-emulator-test: keypad-probes
 	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
 	$(PYTHON) tools/check_keypad_probes.py --qemu $(PLAYEMU_QEMU)
 .PHONY: keypad-probes-emulator-test
+
+# GPT1 crystal reference and DWT core-rate probe for both i.MX boards.
+IMX_TIME_SRC := libplay/boards/imx/startup.S \
+                libplay/boards/imx/time_probe.c \
+                libplay/boards/imx/hal_time_imx.c libplay/src/hal_board.c
+build/time-probes/probe-rt.elf: $(IMX_TIME_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_TIME_SRC) -lgcc -o $@
+build/time-probes/probe-plus.elf: $(IMX_TIME_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_TIME_SRC) -lgcc -o $@
+build/time-probes/probe-%.bin: build/time-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+time-probes: build/time-probes/probe-rt.bin build/time-probes/probe-plus.bin
+.PHONY: time-probes
+time-probes-emulator-test: time-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/time-probes --extra 600
+.PHONY: time-probes-emulator-test

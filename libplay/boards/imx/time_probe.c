@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: MIT */
+/* Emulator probe for the RT/Play+ reference clock and DWT calibration. */
+#include "hal_board.h"
+#include "hal_time_imx.h"
+#include "hal_timer.h"
+#include "play_hal.h"
+#include <stdint.h>
+
+int main(void)
+{
+    volatile uint32_t *marker = (volatile uint32_t *)0x20000000u;
+    const hal_board_info_t *info = hal_board_info();
+    marker[0] = 0x4d4f5448u;
+    marker[1] = info->id;
+    marker[2] = info->app_origin;
+    marker[3] = info->ext_ram_base;
+    hal_time_imx_init();
+    uint64_t before = hal_micros();
+    uint32_t rate = hal_time_imx_calibrate_cycles_per_us();
+    uint64_t after = hal_micros();
+    uint32_t millis = hal_millis();
+    marker[5] = rate;
+    marker[6] = (uint32_t)before;
+    marker[7] = (uint32_t)after;
+    marker[8] = millis;
+    marker[4] = rate >= 594u && rate <= 606u &&
+                after >= before + 10000u &&
+                millis >= 10u &&
+                hal_time_imx_cycles_per_us() == rate ? 600u : 0u;
+    for (;;) { }
+}
