@@ -169,6 +169,47 @@ int hal_display_read_ramg(uint32_t address, void *data, uint32_t len)
     return previous == hal_spi2_timeouts && hal_eve_bus_imx_status() == 0u ? 0 : -1;
 }
 
+/* General EVE dump read, including RAM_DL and the register window. */
+int hal_eve_dump_read(uint32_t address, void *data, uint32_t len)
+{
+    if (!display_ready || !data || !len) return -1;
+    if (hal_eve_busy) return 1;
+    if (address < HAL_EVE_DUMP_RAMG_SIZE) {
+        if (len > HAL_EVE_DUMP_RAMG_SIZE - address) return -1;
+    } else if (address >= HAL_EVE_DUMP_RAMDL_BASE &&
+               address < HAL_EVE_DUMP_RAMDL_BASE + HAL_EVE_DUMP_RAMDL_SIZE) {
+        if (len > HAL_EVE_DUMP_RAMDL_BASE + HAL_EVE_DUMP_RAMDL_SIZE - address)
+            return -1;
+    } else if (address >= HAL_EVE_DUMP_REG_BASE &&
+               address < HAL_EVE_DUMP_REG_BASE + HAL_EVE_DUMP_REG_SIZE) {
+        if (len > HAL_EVE_DUMP_REG_BASE + HAL_EVE_DUMP_REG_SIZE - address)
+            return -1;
+        uint8_t *out = (uint8_t *)data;
+        for (uint32_t off = 0; off < len; off += 4u) {
+            uint32_t value = hal_eve_read_reg(address + off);
+            uint32_t count = len - off < 4u ? len - off : 4u;
+            for (uint32_t i = 0; i < count; i++)
+                out[off + i] = (uint8_t)(value >> (8u * i));
+        }
+        return hal_eve_bus_imx_status() == 0u ? 0 : -1;
+    } else {
+        return -1;
+    }
+
+    uint32_t previous = hal_spi2_timeouts;
+    uint8_t *out = (uint8_t *)data;
+    hal_eve_busy_enter();
+    hal_eve_bus_imx_cs_low();
+    (void)hal_spi2_xfer((uint8_t)(address >> 16));
+    (void)hal_spi2_xfer((uint8_t)(address >> 8));
+    (void)hal_spi2_xfer((uint8_t)address);
+    (void)hal_spi2_xfer(0u);
+    for (uint32_t i = 0; i < len; i++) out[i] = hal_spi2_xfer(0u);
+    hal_eve_bus_imx_cs_high();
+    hal_eve_busy_leave();
+    return previous == hal_spi2_timeouts && hal_eve_bus_imx_status() == 0u ? 0 : -1;
+}
+
 int hal_display_crc_ramg_ex(uint32_t address, uint32_t len, uint32_t *crc)
 {
     if (!crc || !len || address >= 0x100000u || len > 0x100000u - address)

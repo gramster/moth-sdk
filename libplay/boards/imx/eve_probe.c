@@ -57,6 +57,13 @@ int main(void)
         marker[4] = 0x41u;
         for (;;) { }
     }
+    uint32_t ramdl = 0u;
+    if (hal_eve_dump_read(HAL_EVE_DUMP_RAMDL_BASE, &ramdl, 4u) != 0 ||
+        ramdl != 0x02000000u ||
+        hal_eve_dump_read(HAL_EVE_DUMP_RAMG_SIZE - 2u, &ramdl, 4u) != -1) {
+        marker[4] = 0x43u;
+        for (;;) { }
+    }
     if (eve_cmd_begin() != 0) {
         marker[4] = 0x42u;
         for (;;) { }
