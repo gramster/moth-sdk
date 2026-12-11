@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stddef.h>
 
 #define AUDIO_OUT_DB_MIN      (-60.0f)
 #define AUDIO_OUT_DB_MAX      (0.0f)
@@ -23,6 +24,14 @@ uint32_t audio_out_db_to_q15(float db);
  * differ.  `next` clamps at the target. */
 uint32_t audio_out_ramp_step(uint32_t from, uint32_t to, uint32_t frames);
 uint32_t audio_out_ramp_next(uint32_t cur, uint32_t target, uint32_t step);
+
+/* Convert one planar float block to signed 16-bit interleaved stereo PCM.
+ * Gain advances once per stereo frame and is returned through gain_q15.
+ * This is the shared refill format for K66 I2S0 and RT1062 SAI1 DMA. */
+void audio_out_interleave_i16(const float *left, const float *right,
+                              int16_t *interleaved, size_t frames,
+                              uint32_t *gain_q15, uint32_t target_q15,
+                              uint32_t step_q15);
 
 /* SGTL5000 CHIP_ANA_CTRL (0x0024): bit 4 mutes HP, bit 5 mutes line.
  * `mask` selects the outputs that stay unmuted. */

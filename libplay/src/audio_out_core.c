@@ -44,6 +44,28 @@ uint32_t audio_out_ramp_next(uint32_t cur, uint32_t target, uint32_t step)
     return cur;
 }
 
+void audio_out_interleave_i16(const float *left, const float *right,
+                              int16_t *interleaved, size_t frames,
+                              uint32_t *gain_q15, uint32_t target_q15,
+                              uint32_t step_q15)
+{
+    uint32_t gain = *gain_q15;
+    float scale = 32767.0f * ((float)gain / 32768.0f);
+    for (size_t i = 0; i < frames; ++i) {
+        int32_t a = (int32_t)(left[i] * scale);
+        int32_t b = (int32_t)(right[i] * scale);
+        if (a > 32767) a = 32767;
+        if (a < -32768) a = -32768;
+        if (b > 32767) b = 32767;
+        if (b < -32768) b = -32768;
+        interleaved[2u * i] = (int16_t)a;
+        interleaved[2u * i + 1u] = (int16_t)b;
+        gain = audio_out_ramp_next(gain, target_q15, step_q15);
+        scale = 32767.0f * ((float)gain / 32768.0f);
+    }
+    *gain_q15 = gain;
+}
+
 uint16_t audio_out_ana_ctrl(uint16_t ana, uint32_t mask)
 {
     if (mask & HAL_AUDIO_OUT_HP)

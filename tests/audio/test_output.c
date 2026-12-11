@@ -39,6 +39,24 @@ int main(void)
         g = audio_out_ramp_next(g, 0, step);
     check(g == 0u, "ramp reaches mute");
 
+    /* DMA refill format: left/right order, one gain step per frame, and
+     * saturation at both signed 16-bit limits. */
+    {
+        const float left[4] = {1.0f, 1.0f, 1.0f, -2.0f};
+        const float right[4] = {-1.0f, 0.5f, 2.0f, 0.0f};
+        int16_t pcm[8] = {0};
+        uint32_t gain = 0u;
+        audio_out_interleave_i16(left, right, pcm, 4u, &gain, 32768u, 8192u);
+        check(gain == 32768u, "PCM ramp advances once per stereo frame");
+        check(pcm[0] == 0 && pcm[1] == 0, "muted first stereo frame");
+        check(pcm[2] == 8191 && pcm[3] == 4095,
+              "second stereo frame preserves channel order");
+        check(pcm[4] == 16383 && pcm[5] == 32767,
+              "third stereo frame reaches positive full scale");
+        check(pcm[6] == -32768 && pcm[7] == 0,
+              "last stereo frame clips negative full scale");
+    }
+
     check(audio_out_ana_ctrl(0x0026, HAL_AUDIO_OUT_HP) == 0x0026,
           "HP unmuted, line muted stays standard");
     check(audio_out_ana_ctrl(0x0026, HAL_AUDIO_OUT_BOTH) == 0x0006,

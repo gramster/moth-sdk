@@ -432,21 +432,8 @@ void hal_dma0_handler(void)
             uint32_t g = out_gain_q15;
             uint32_t gtarget = out_target_q15;
             uint32_t gstep = out_step_q15;
-            float gscale = 32767.0f * ((float)g / 32768.0f);
-            for (size_t i = 0; i < HAL_BLOCK_FRAMES; i++) {
-                float lf = l[i] * gscale;
-                float rf = r[i] * gscale;
-                int32_t a = (int32_t)lf;
-                int32_t b = (int32_t)rf;
-                if (a >  32767) a =  32767;
-                if (a < -32768) a = -32768;
-                if (b >  32767) b =  32767;
-                if (b < -32768) b = -32768;
-                dst[i * 2 + 0] = (int16_t)a;
-                dst[i * 2 + 1] = (int16_t)b;
-                g = audio_out_ramp_next(g, gtarget, gstep);
-                gscale = 32767.0f * ((float)g / 32768.0f);
-            }
+            audio_out_interleave_i16(l, r, dst, HAL_BLOCK_FRAMES,
+                                      &g, gtarget, gstep);
             out_gain_q15 = g;
             uint32_t cdt = DWT_CYCCNT - c0;
             hal_audio_convert_cycles_last = cdt;
