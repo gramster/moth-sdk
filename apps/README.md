@@ -42,4 +42,13 @@ Linker scripts:
 
 All three reserve the app id word at `0x410` that `LP_IMAGE` (`tools/make_app_image.py`) fills in; an image linked any other way is refused by the packager and the flasher.
 
+Applications that offer an on-device K66 update picker can use
+`libplay/include/fw_image_k66.h` to stream a PPF into their own staging
+buffer and validate the MK66 vector, flash configuration, address window and
+optional libplay app ID before calling `hal_flash_k66_replace_and_reboot()`.
+The parser has no SD-card or UI dependency. `FW_KIND_LIBPLAY` means the
+libplay CRC matches; `FW_KIND_UNSTAMPED` only means the MK66 boot contract is
+valid and does not authenticate the image's publisher. RT and Play+ require
+their own update and recovery contracts.
+
 To run the app in the simulator as well, include `$(LP)/sim/sim.mk` (see [sim/README.md](../sim/README.md)).
