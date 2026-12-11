@@ -108,7 +108,7 @@ remain unknown; applications can decide how to use the event.
 
 `make sd-probes-emulator-test` checks RT/Play+ USDHC1 card initialization,
 single-block read/write/readback, a resumable CMD24 write that yields across
-calls, resumable two-block CMD25 sessions with and without ACMD23/automatic
+calls, resumable three- and two-block CMD25 sessions with and without ACMD23/automatic
 CMD12, abort and reinitialization, fast clock selection, and CMD13 sync on
 disposable emulator cards. M7 bulk reads currently use repeated CMD17;
 physical card timing remains unverified.

@@ -25,6 +25,7 @@
 #define IRQ_BRR 0x20u
 #define IRQ_CMD_ERR 0x000f0000u
 #define IRQ_DATA_ERR 0x10700000u
+#define R1_ERROR_MASK 0xfdf9e000u
 #define MIX_DTDSEL 0x10u
 #define MIX_BCEN 0x02u
 #define MIX_AC12EN 0x04u
@@ -404,8 +405,11 @@ int hal_sd_write_multi_start(hal_sd_multi_t *m, uint32_t block, uint32_t count)
     if (*reg(USDHC + 0x24u) & (PRS_CIHB | PRS_CDIHB)) return 1;
     hal_sd_last_fail.sub = 21u;
     if (hal_sd_multi_use_acmd23) {
-        if (command(55u, card_rca << 16, 1u, 0u) == 0xffffffffu ||
-            command(23u, count, 1u, 0u) == 0xffffffffu)
+        uint32_t response = command(55u, card_rca << 16, 1u, 0u);
+        if (response == 0xffffffffu || (response & R1_ERROR_MASK))
+            return -1;
+        response = command(23u, count, 1u, 0u);
+        if (response == 0xffffffffu || (response & R1_ERROR_MASK))
             return -1;
     }
     hal_sd_last_fail.sub = 22u;
@@ -426,7 +430,15 @@ int hal_sd_write_multi_start(hal_sd_multi_t *m, uint32_t block, uint32_t count)
             hal_sd_last_fail.code = status;
             return -1;
         }
-        if (status & IRQ_CC) { *reg(USDHC + 0x30u) = IRQ_CC; break; }
+        if (status & IRQ_CC) {
+            uint32_t response = *reg(USDHC + 0x10u);
+            *reg(USDHC + 0x30u) = IRQ_CC;
+            if (response & R1_ERROR_MASK) {
+                hal_sd_last_fail.code = response;
+                return -1;
+            }
+            break;
+        }
         if ((uint32_t)hal_micros() - start >= 100000u) {
             hal_sd_last_fail.code = 0xdead0019u;
             return -1;
