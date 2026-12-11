@@ -19,6 +19,15 @@ each image executes at its own application origin and writes the correct board
 marker to DTCM. These probes do not initialize Play peripherals or run Moth.
 Moth's integration and verification plan is in its `docs/PLAY_FAMILY_PORT.md`.
 
+The i.MX port now has emulator-tested GPT1 timing, keypad/encoder input, and
+an early two-bank SEMC initializer under `libplay/boards/imx/`. Run
+`make clock-probes-emulator-test` to check the PLL2/PFD2/SEMC clock contract.
+Moth's `apps/port_probe` runs the actual SEMC initializer and checks both RAM
+banks with `make memory-check`; this uses a probe-only safe FlexSPI clock state
+because PlayEmu starts without Polyend's loader. These checks do not establish
+the clock state or SDRAM timing on physical RT and Play+ boards, and the full
+SDK application build still targets K66.
+
 ## Layout
 
 - `libplay/`: the hardware abstraction library: `include/` (start with `play_hal.h`), `src/` (drivers, startup code), linker scripts and `app.mk` (build rules for apps).

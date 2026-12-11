@@ -320,3 +320,27 @@ time-probes-emulator-test: time-probes
 	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
 		--images build/time-probes --extra 600
 .PHONY: time-probes-emulator-test
+
+# Verify the early PLL2/PFD2/SEMC clock contract before external RAM setup.
+IMX_CLOCK_SRC := libplay/boards/imx/startup.S \
+                 libplay/boards/imx/clock_probe.c \
+                 libplay/boards/imx/hal_clock_imx.c libplay/src/hal_board.c
+build/clock-probes/probe-rt.elf: $(IMX_CLOCK_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_CLOCK_SRC) -lgcc -o $@
+build/clock-probes/probe-plus.elf: $(IMX_CLOCK_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_CLOCK_SRC) -lgcc -o $@
+build/clock-probes/probe-%.bin: build/clock-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+clock-probes: build/clock-probes/probe-rt.bin build/clock-probes/probe-plus.bin
+.PHONY: clock-probes
+clock-probes-emulator-test: clock-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/clock-probes --extra 1129073441
+.PHONY: clock-probes-emulator-test
