@@ -287,6 +287,7 @@ int hal_keypad_poll(void)
     }
 
     kp.recoveries = hal_debug_i2c[1];
+    kp.events += (uint32_t)events;
     uint32_t us = poll_elapsed_us(t0);
     kp.last_poll_us = us;
     if (us > kp.max_poll_us)
