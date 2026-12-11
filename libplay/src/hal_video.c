@@ -11,7 +11,7 @@
 #include "play_hal.h"
 #include "hal_debug.h"
 #include "hal_eve_cmd.h"
-#include "mk66_regs.h"
+#include "hal_eve_transport.h"
 
 #define FRAME_W 320
 #define FRAME_H 200
@@ -28,14 +28,12 @@ static uint16_t frame_rgb[FRAME_W * FRAME_H]
 static uint32_t frame_addr = FRAME_ADDR0;
 static volatile uint32_t video_frames;
 
-/* All SPI2 traffic goes through hal_spi2_xfer(): one synchronous byte at a
- * time, like the hardware.  No FIFO pacing or TCF handling here, so nothing is
- * left queued when CS# rises and no stale flag can misalign the next read. */
-static inline void spi_push8(uint8_t b) { (void)hal_spi2_xfer(b); }
+/* The board transport sends one synchronous byte at a time. */
+static inline void spi_push8(uint8_t b) { (void)hal_eve_transport_xfer(b); }
 
-/* EVE CS# is PD15, exactly as in hal_display.c. */
-static void eve_cs_low(void)  { GPIOD->GPIOD_PCOR = (1u << 15); }
-static void eve_cs_high(void) { GPIOD->GPIOD_PSOR = (1u << 15); }
+/* EVE chip select follows the board-selected bus. */
+static void eve_cs_low(void)  { hal_eve_transport_cs_low(); }
+static void eve_cs_high(void) { hal_eve_transport_cs_high(); }
 
 static void ram_g_header(uint32_t addr)
 {

@@ -15,7 +15,7 @@
 #include "play_hal.h"
 #include "hal_debug.h"
 #include "hal_eve_cmd.h"
-#include "mk66_regs.h"
+#include "hal_eve_transport.h"
 
 #define EVE_REG_ID         0x302000u
 #define EVE_REG_CMD_READ   0x3020F8u
@@ -53,21 +53,15 @@ static hal_eve_cmd_status_t cmd_status;
 volatile uint32_t hal_eve_cmd_faults;
 volatile uint32_t hal_eve_cmd_dl_max;
 
-static void cs_low(void)  { GPIOD->GPIOD_PCOR = (1u << 15); }
-static void cs_high(void)
-{
-    GPIOD->GPIOD_PSOR = (1u << 15);
-    /* FT81x needs a real CS-high time between frames; back-to-back GPIO
-     * writes at 180 MHz can be shorter than the datasheet minimum. */
-    for (volatile int i = 0; i < 20; i++) { }
-}
+static void cs_low(void) { hal_eve_transport_cs_low(); }
+static void cs_high(void) { hal_eve_transport_cs_high(); }
 
 static void delay_ms(int ms)
 {
     for (volatile int i = 0; i < ms * 180000; i++) { }
 }
 
-static void put8(uint8_t b) { (void)hal_spi2_xfer(b); }
+static void put8(uint8_t b) { (void)hal_eve_transport_xfer(b); }
 
 static void write_reg(uint32_t addr, uint32_t value)
 {

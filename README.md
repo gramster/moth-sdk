@@ -49,6 +49,8 @@ The RT/Play+ FT81x bus now has an LPSPI3 backend under
 read EVE ID `0x7c` and submit a command-list display swap after the LED bus
 has configured their shared clock root. The full panel and Moth UI APIs are
 still being moved onto this transport.
+The command-list, RAM_G font-upload and video writers now use a shared
+board-selected EVE byte transport, and compile for K66, RT and Play+.
 
 `make exception-probes-emulator-test` verifies the M7 writable vector table,
 PendSV request, and board-mapped interrupt priority API on both boards.

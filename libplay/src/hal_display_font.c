@@ -7,30 +7,29 @@
 /* hal_display_font.c -- the RAM_G font upload path.
  *
  * Kept separate from hal_display.c so non-UI apps do not link the UI font
- * code.  It uses the same SPI2 byte transport (hal_spi2_xfer) and EVE CS#
- * (PD15) as hal_display.c; only UI apps link this object.
+ * code. It uses the board-selected EVE byte transport; only UI apps link
+ * this object.
  *
  * Every upload is verified by reading RAM_G back and comparing a CRC-32 the
  * MCU computes from the source.  A mismatch retries once through a slow path:
- * SPI2 idle first, 64-byte CS frames, and a CS-high gap measured with
+ * bus idle first, 64-byte CS frames, and a CS-high gap measured with
  * hal_micros() rather than a cycle-count loop.  The 0x42 reply carries the
  * retry/failure counters.
  */
 #include "play_hal.h"
 #include "hal_ui.h"
-#include "mk66_regs.h"
+#include "hal_eve_transport.h"
 #include "hal_eve_cmd.h"
 #include "hal_timer.h"
 #include "hal_display_upload_check.h"
 
 #define UPLOAD_SLOW_CHUNK 64u
 
-static void cs_low(void)  { GPIOD->GPIOD_PCOR = (1u << 15); }
+static void cs_low(void) { hal_eve_transport_cs_low(); }
 
 static void cs_high(void)
 {
-    GPIOD->GPIOD_PSOR = (1u << 15);
-    for (volatile int i = 0; i < 20; i++) { }   /* short CS-high gap, fast path */
+    hal_eve_transport_cs_high();
 }
 
 /* Slow-path CS high: the datasheet minimum is a time, not a loop count.
@@ -38,7 +37,7 @@ static void cs_high(void)
  * 1 us on this part, so this also documents the guarantee. */
 static void cs_high_timer(void)
 {
-    GPIOD->GPIOD_PSOR = (1u << 15);
+    hal_eve_transport_cs_high();
     uint32_t t0 = (uint32_t)hal_micros();
     while ((uint32_t)hal_micros() - t0 < 1u) { }
 }
@@ -51,11 +50,11 @@ static int upload_frame(uint32_t addr, const uint8_t *p, uint32_t len,
     uint8_t h = (uint8_t)(0x80u | ((addr >> 16) & 0x0Fu));
     hal_eve_busy_enter();
     cs_low();
-    (void)hal_spi2_xfer(h);
-    (void)hal_spi2_xfer((uint8_t)(addr >> 8));
-    (void)hal_spi2_xfer((uint8_t)addr);
-    for (uint32_t i = 0; i < len; i++) (void)hal_spi2_xfer(p[i]);
-    for (uint32_t i = 0; i < pad; i++) (void)hal_spi2_xfer(0);
+    (void)hal_eve_transport_xfer(h);
+    (void)hal_eve_transport_xfer((uint8_t)(addr >> 8));
+    (void)hal_eve_transport_xfer((uint8_t)addr);
+    for (uint32_t i = 0; i < len; i++) (void)hal_eve_transport_xfer(p[i]);
+    for (uint32_t i = 0; i < pad; i++) (void)hal_eve_transport_xfer(0);
     if (slow)
         cs_high_timer();
     else
