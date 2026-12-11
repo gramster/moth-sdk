@@ -49,8 +49,13 @@ example, run `python3 tools/make_m7_image.py --board plus --elf app.elf --input 
 checks the ELF vector origin against the selected board, confirms the binary
 contains those vectors, and checks the reset, stack and flash bounds. The
 result is for offline inspection until each board's bootloader acceptance
-and recovery procedure have been established; the original Play update may
-also require a separate K66 stream.
+and recovery procedure have been established. For original Play RT, pass
+`--stock-play-ppf /path/to/your/PolyendPlay_v1.6.0.ppf` to preserve the
+user-supplied stock K66 stream byte for byte before the generated RT stream.
+The packager checks both source streams and rejects unsafe K66 flash
+configuration. It does not bundle Polyend firmware. The resulting file remains
+an offline candidate until loader acceptance and recovery are tested on the
+physical board.
 
 The logical LED frame now follows the selected board: the hardware-tested
 K66 Moth driver addresses two 24-bit wire slots per keypad position (322

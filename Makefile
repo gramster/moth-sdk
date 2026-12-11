@@ -229,11 +229,14 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
+test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:
 	$(PYTHON) tests/flash/test_flash.py
+
+m7-image-test:
+	$(PYTHON) tests/flash/test_m7_image.py
 
 screenshot-test:
 	$(PYTHON) tools/play_screenshot.py --selftest
@@ -264,7 +267,7 @@ clean:
 .PHONY: all libplay hello hello-midi selftest audio-sine \
         hello-image selftest-image audio-sine-image images \
         ui-fonts font-test midi-test encoder-test knob-test knob15-test touch-test \
-        led-test led-test-rt led-test-plus led-frame-imx-test ui-test custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test test clean \
+        led-test led-test-rt led-test-plus led-frame-imx-test ui-test custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test m7-image-test screenshot-test test clean \
         sim sim-test sim-golden sim-watch sim-upload-test sim-font-bind flash flash-dry flash-verify flash-permissions
 
 # Emulator-only Cortex-M7 startup probes. These do not use the K66 drivers.

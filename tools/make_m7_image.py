@@ -3,11 +3,13 @@
 """Package an RT1062 application binary as an offline Play-family HEX image.
 
 This checks the board origin, reset vector, FlexRAM stack bound, and flash
-window. Bootloader acceptance and on-device recovery remain unverified.
+window. For RT Play, a user-supplied stock Play PPF can provide its unchanged
+K66 companion stream. Bootloader acceptance and recovery remain unverified.
 """
 import argparse
 import struct
 from pathlib import Path
+from typing import Optional
 
 from ppf import mem_to_hex
 
@@ -18,6 +20,84 @@ BOARDS = {
 }
 DTCM_START = 0x20000000
 DTCM_END = 0x20040000
+
+
+def k66_companion(stock: bytes) -> bytes:
+    """Return a checked first stream from a two-stream original Play PPF.
+
+    Preserve the user's K66 records exactly, including their record sizes and
+    address encoding. Never synthesize a K66 image from the RT application.
+    """
+    streams = []
+    stream = bytearray()
+    base = 0
+    data = {}
+    stream_data = []
+    starts = []
+    for number, line in enumerate(stock.splitlines(keepends=True), 1):
+        if not line.endswith(b"\r\n") or not line.startswith(b":"):
+            raise ValueError(f"stock PPF record {number}: expected CRLF Intel HEX")
+        try:
+            row = bytes.fromhex(line[1:-2].decode("ascii"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError(f"stock PPF record {number}: invalid HEX") from exc
+        if len(row) < 5 or len(row) != row[0] + 5 or sum(row) & 0xff:
+            raise ValueError(f"stock PPF record {number}: length/checksum failure")
+        count = row[0]
+        offset = int.from_bytes(row[1:3], "big")
+        kind = row[3]
+        payload = row[4:-1]
+        if kind == 0:
+            if not count or base + offset + count > 0x100000000:
+                raise ValueError(f"stock PPF record {number}: invalid data range")
+            for index, value in enumerate(payload):
+                address = base + offset + index
+                if address in data:
+                    raise ValueError(f"stock PPF record {number}: overlapping data")
+                data[address] = value
+        elif kind in (2, 4):
+            if count != 2 or offset:
+                raise ValueError(f"stock PPF record {number}: invalid address record")
+            base = int.from_bytes(payload, "big") << (4 if kind == 2 else 16)
+        elif kind == 5:
+            if count != 4 or offset:
+                raise ValueError(f"stock PPF record {number}: invalid start record")
+            starts.append(int.from_bytes(payload, "big"))
+        elif kind == 1:
+            if count or offset or not data:
+                raise ValueError(f"stock PPF record {number}: invalid EOF")
+            stream.extend(line)
+            streams.append(bytes(stream))
+            stream_data.append((data, starts))
+            stream, base, data, starts = bytearray(), 0, {}, []
+            continue
+        else:
+            raise ValueError(f"stock PPF record {number}: unsupported record type")
+        stream.extend(line)
+    if stream or len(streams) != 2:
+        raise ValueError("stock Play PPF must contain exactly two complete streams")
+    k66, k66_starts = stream_data[0]
+    rt, rt_starts = stream_data[1]
+    if k66_starts or min(k66) != 0 or max(k66) >= 0xB1000 or \
+            len(k66) != max(k66) + 1 or len(k66) < 0x500:
+        raise ValueError("stock Play PPF has an invalid K66 companion range")
+    stack = int.from_bytes(bytes(k66[i] for i in range(4)), "little")
+    reset = int.from_bytes(bytes(k66[i] for i in range(4, 8)), "little")
+    if not 0x20000000 < stack <= 0x20040000 or stack & 7 or \
+            not reset & 1 or not 0x1d0 <= (reset & ~1) < len(k66):
+        raise ValueError("stock Play PPF has invalid K66 vectors")
+    if bytes(k66[i] for i in range(0x400, 0x410)) != \
+            b"\xff" * 12 + b"\xde\xf9\xff\xff":
+        raise ValueError("stock Play PPF has unsafe K66 flash configuration")
+    if min(rt) != BOARDS["rt"][0] or max(rt) >= 0x60200000 or \
+            len(rt) != max(rt) - min(rt) + 1 or len(rt_starts) != 1:
+        raise ValueError("stock Play PPF has an invalid RT stream")
+    rt_reset = int.from_bytes(bytes(rt[BOARDS["rt"][0] + i] for i in range(4, 8)),
+                              "little")
+    if rt_starts[0] != rt_reset or not rt_reset & 1 or \
+            not BOARDS["rt"][0] <= (rt_reset & ~1) <= max(rt):
+        raise ValueError("stock Play PPF has invalid RT start address")
+    return streams[0]
 
 
 def vector_from_elf(elf: bytes) -> tuple[int, bytes]:
@@ -48,7 +128,10 @@ def vector_from_elf(elf: bytes) -> tuple[int, bytes]:
     raise ValueError("ELF has no vector section")
 
 
-def package(board: str, binary: bytes, elf: bytes) -> bytes:
+def package(board: str, binary: bytes, elf: bytes,
+            stock_play: Optional[bytes] = None) -> bytes:
+    if stock_play is not None and board != "rt":
+        raise ValueError("K66 companion is valid only for original Play RT")
     origin, window = BOARDS[board]
     vector_address, vector = vector_from_elf(elf)
     if vector_address != origin or not binary.startswith(vector):
@@ -61,7 +144,10 @@ def package(board: str, binary: bytes, elf: bytes) -> bytes:
     if not reset & 1 or not origin <= (reset & ~1) < origin + len(binary):
         raise ValueError(f"{board}: reset {reset:#x} outside application image")
     memory = {origin + offset: value for offset, value in enumerate(binary)}
-    return mem_to_hex(memory, start=reset)
+    image = mem_to_hex(memory, start=reset)
+    if stock_play is not None:
+        image = k66_companion(stock_play) + image
+    return image
 
 
 def main() -> None:
@@ -70,12 +156,16 @@ def main() -> None:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--elf", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--stock-play-ppf", type=Path,
+                        help="user-supplied original Play PPF for unchanged K66 stream")
     args = parser.parse_args()
     binary = args.input.read_bytes()
-    image = package(args.board, binary, args.elf.read_bytes())
+    image = package(args.board, binary, args.elf.read_bytes(),
+                    args.stock_play_ppf.read_bytes() if args.stock_play_ppf else None)
     args.output.write_bytes(image)
     print(f"{args.board}: {len(binary)} binary bytes -> {args.output} "
-          f"({len(image)} HEX bytes); offline structure only")
+          f"({len(image)} HEX bytes); offline structure only"
+          f"{' with preserved K66 stream' if args.stock_play_ppf else ''}")
 
 
 if __name__ == "__main__":
