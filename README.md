@@ -37,9 +37,12 @@ total).
 `make led-test led-test-rt led-test-plus` checks all three mappings. Stock
 firmware traces establish the M7 frame length and encoding, but
 `hal_led_frame_imx_encode()` reproduces the stock 161-entry wire format;
-its host test can also compare against a local raw PlayEmu capture. The i.MX
-SPI/DMA transport and physical channel order are still being verified; the
-M7 app does not yet drive LEDs.
+its host test can also compare against a local raw PlayEmu capture. The
+shared RT/Play+ LPSPI4 and eDMA sender now drives this frame from an OCRAM
+buffer. Run `make led-probes-emulator-test` to check initialization, two
+successive DMA transfers, and the captured frame on both emulator models.
+This is a probe result, not a Moth app link or a hardware waveform/color
+test. Physical channel order and pad wiring remain unverified.
 
 ## Layout
 

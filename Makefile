@@ -385,3 +385,29 @@ systick-probes-emulator-test: systick-probes
 	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
 		--images build/systick-probes --extra 1398362964
 .PHONY: systick-probes-emulator-test
+
+# One indexed LED transfer using the stock-format encoder and LPSPI4/eDMA.
+IMX_LED_SRC := libplay/boards/imx/startup.S \
+               libplay/boards/imx/led_probe.c \
+               libplay/boards/imx/hal_clock_imx.c \
+               libplay/boards/imx/hal_ws2812_imx.c \
+               libplay/boards/imx/hal_led_frame_imx.c \
+               libplay/src/hal_leds.c libplay/src/hal_board.c
+build/led-probes/probe-rt.elf: $(IMX_LED_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_LED_SRC) -lgcc -o $@
+build/led-probes/probe-plus.elf: $(IMX_LED_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_LED_SRC) -lgcc -o $@
+build/led-probes/probe-%.bin: build/led-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
+led-probes: build/led-probes/probe-rt.bin build/led-probes/probe-plus.bin
+.PHONY: led-probes
+led-probes-emulator-test: led-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_led_probes.py --qemu $(PLAYEMU_QEMU)
+.PHONY: led-probes-emulator-test

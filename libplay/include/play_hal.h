@@ -208,7 +208,9 @@ void     hal_ws2812_init(void);
  * flag; it must not call fill/frame/marker directly. */
 void     hal_ws2812_fill(uint8_t g, uint8_t r, uint8_t b);
 void     hal_ws2812_marker(uint8_t g, uint8_t r, uint8_t b);
-void     hal_ws2812_frame(const uint8_t *rgb, int n);  /* n * RGB, GBR on wire */
+/* K66 emits n 24-bit slots; RT/Play+ emit n stock 48-byte indexed entries.
+ * The M7 backend provisionally maps RGB to GBR wire channels. */
+void     hal_ws2812_frame(const uint8_t *rgb, int n);
 int      hal_ws2812_busy(void);       /* 1 = previous frame still in DMA */
 extern volatile uint32_t hal_ramfunc_errors;     /* .ramfunc copy verify (app.ld) */
 extern volatile uint32_t hal_ramfunc_hi_errors;  /* .ramfunc_hi verify (app.ld)   */

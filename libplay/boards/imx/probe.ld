@@ -4,6 +4,7 @@ ENTRY(Reset_Handler)
 MEMORY {
     FLASH (rx) : ORIGIN = APP_ORIGIN, LENGTH = 0x100000
     DTCM (rwx) : ORIGIN = 0x20000000, LENGTH = 0x58000
+    OCRAM (rwx) : ORIGIN = 0x20200000, LENGTH = 512K
 }
 _stack_top = ORIGIN(DTCM) + LENGTH(DTCM);
 SECTIONS {
@@ -33,5 +34,9 @@ SECTIONS {
         . = ALIGN(4);
         _ebss = .;
     } > DTCM
+    .dma_buffer (NOLOAD) : ALIGN(32) {
+        *(.dma.buffer*)
+        . = ALIGN(32);
+    } > OCRAM
     ASSERT(_stack_top > _ebss, "DTCM overflow")
 }
