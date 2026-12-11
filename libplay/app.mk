@@ -36,6 +36,7 @@ LP_LD_APP   := -T$(LP)/libplay/app.ld      # adds .ramfunc windows and SDRAM .bs
 LP_SRC := libplay/src/startup.c libplay/src/hal_board.c libplay/src/hal_clock.c \
           libplay/src/hal_lmem.c libplay/src/hal_irq_priority.c \
           libplay/src/hal_flash_k66.c \
+          libplay/src/hal_diagnostics_k66.c \
           libplay/src/hal_sdram.c libplay/src/hal_pins.c libplay/src/hal_input.c \
           libplay/src/hal_ws2812.c libplay/src/hal_audio.c \
           libplay/src/audio_out_core.c libplay/src/hal_i2c.c libplay/src/hal_keypad.c \
