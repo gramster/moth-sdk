@@ -41,6 +41,35 @@ class M7ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "only for original Play RT"):
                 image.package("plus", rt_app, b"", stock)
 
+    def test_rt_stock_record_layout_and_padding(self):
+        stock = stock_fixture()
+        first = image.k66_companion(stock)
+        old_rt = (0x20060000).to_bytes(4, "little") + \
+                 (0x60020009).to_bytes(4, "little") + bytes(range(24))
+        stock = first + stream(0x60020000, old_rt, 0x60020009)
+        new_rt = (0x20040000).to_bytes(4, "little") + \
+                 (0x6002000d).to_bytes(4, "little") + b"NEWBYTES"
+        with patch.object(image, "vector_from_elf",
+                          return_value=(0x60020000, new_rt[:8])):
+            result = image.package("rt", new_rt, b"", stock)
+        self.assertTrue(result.startswith(first))
+        old_lines = stock[len(first):].splitlines()
+        new_lines = result[len(first):].splitlines()
+        self.assertEqual(len(old_lines), len(new_lines))
+        for old, new in zip(old_lines, new_lines):
+            self.assertEqual(old[1:9], new[1:9])  # length, offset and type
+            self.assertEqual(sum(bytes.fromhex(new[1:].decode())) & 0xff, 0)
+            if old[7:9] in (b"01", b"04"):
+                self.assertEqual(old, new)
+        data = b"".join(bytes.fromhex(line[9:-2].decode()) for line in new_lines
+                        if line[7:9] == b"00")
+        self.assertEqual(data, new_rt + b"\xff" * (len(old_rt) - len(new_rt)))
+        self.assertIn(b":040000056002000D", result)
+        with patch.object(image, "vector_from_elf",
+                          return_value=(0x60020000, new_rt[:8])):
+            with self.assertRaisesRegex(ValueError, "exceeds stock application"):
+                image.package("rt", new_rt + b"X" * len(old_rt), b"", stock)
+
     def test_rejects_damaged_or_wrong_stock(self):
         stock = stock_fixture()
         with self.assertRaisesRegex(ValueError, "two complete streams"):

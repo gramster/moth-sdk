@@ -125,6 +125,51 @@ def k66_companion(stock: bytes) -> bytes:
     return streams[0]
 
 
+def rt_in_stock_layout(stock_rt: bytes, binary: bytes, origin: int,
+                       reset: int) -> bytes:
+    """Replace RT bytes while keeping the stock stream's HEX record layout.
+
+    The original Play updater's acceptance of other record layouts is
+    unmeasured. Preserve every stock address/length/EOF record and fill the
+    unused part of its existing RT window with erased flash bytes.
+    """
+    result = bytearray()
+    base = 0
+    last = origin - 1
+    starts = 0
+    for line in stock_rt.splitlines(keepends=True):
+        row = bytearray(bytes.fromhex(line[1:-2].decode("ascii")))
+        count = row[0]
+        offset = int.from_bytes(row[1:3], "big")
+        kind = row[3]
+        changed = False
+        if kind == 0:
+            address = base + offset
+            last = max(last, address + count - 1)
+            replacement = bytes(binary[address - origin:address - origin + count])
+            replacement += b"\xff" * (count - len(replacement))
+            if row[4:4 + count] != replacement:
+                row[4:4 + count] = replacement
+                changed = True
+        elif kind == 2:
+            base = int.from_bytes(row[4:6], "big") << 4
+        elif kind == 4:
+            base = int.from_bytes(row[4:6], "big") << 16
+        elif kind == 5:
+            starts += 1
+            replacement = reset.to_bytes(4, "big")
+            if row[4:8] != replacement:
+                row[4:8] = replacement
+                changed = True
+        if changed:
+            row[-1] = (-sum(row[:-1])) & 0xff
+            line = b":" + row.hex().upper().encode("ascii") + b"\r\n"
+        result.extend(line)
+    if starts != 1 or origin + len(binary) - 1 > last:
+        raise ValueError("RT binary exceeds stock application record window")
+    return bytes(result)
+
+
 def vector_from_elf(elf: bytes) -> tuple[int, bytes]:
     if len(elf) < 52 or elf[:6] != b"\x7fELF\x01\x01" or \
             struct.unpack_from("<H", elf, 18)[0] != 40:
@@ -168,10 +213,13 @@ def package(board: str, binary: bytes, elf: bytes,
         raise ValueError(f"{board}: stack {stack:#x} outside configured DTCM")
     if not reset & 1 or not origin <= (reset & ~1) < origin + len(binary):
         raise ValueError(f"{board}: reset {reset:#x} outside application image")
-    memory = {origin + offset: value for offset, value in enumerate(binary)}
-    image = mem_to_hex(memory, start=reset)
     if stock_play is not None:
-        image = k66_companion(stock_play) + image
+        companion = k66_companion(stock_play)
+        image = companion + rt_in_stock_layout(
+            stock_play[len(companion):], binary, origin, reset)
+    else:
+        memory = {origin + offset: value for offset, value in enumerate(binary)}
+        image = mem_to_hex(memory, start=reset)
     return image
 
 

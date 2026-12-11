@@ -55,7 +55,9 @@ project and audible PCM; neither image has been tested on hardware.
 
 The RT1062's configurable FlexRAM is 512 KiB total. The SDK M7 reset entry
 selects 128 KiB ITCM, 256 KiB DTCM and 128 KiB OCRAM before copying data or
-using the stack. The linker definitions enforce the corresponding TCM bounds;
+using the stack. It also disables inherited RT watchdogs and stops SysTick
+before initializing application data. The linker definitions enforce the
+corresponding TCM bounds;
 the separate fixed 512 KiB OCRAM remains available at `0x20200000`. Moth's
 QEMU integration checks the FlexRAM register writes and linker stack top.
 
@@ -66,9 +68,12 @@ contains those vectors, and checks the reset, stack and flash bounds. The
 result is for offline inspection until each board's bootloader acceptance
 and recovery procedure have been established. For original Play RT, pass
 `--stock-play-ppf /path/to/your/PolyendPlay_v1.6.0.ppf` to preserve the
-user-supplied stock K66 stream byte for byte before the generated RT stream.
+user-supplied stock K66 stream byte for byte. The generated RT stream keeps
+the stock record positions, lengths and address records, replacing their data
+and start address while padding the unused RT window with `0xff`.
 The packager checks both source streams and rejects unsafe K66 flash
-configuration. It does not bundle Polyend firmware. The resulting file remains
+configuration. The SDK does not bundle Polyend firmware; the output uses the
+user-supplied stock file. The resulting file remains
 an offline candidate until loader acceptance and recovery are tested on the
 physical board.
 
