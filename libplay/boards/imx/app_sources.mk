@@ -1,0 +1,45 @@
+# Portable libplay services and RT1062 board backends suitable for application
+# links. Applications supply their own source files, linker layout and policy.
+# Audio, USB and button/knob hardware backends are still being ported.
+LP_IMX_COMMON_SRC := \
+    libplay/src/audio_out_core.c \
+    libplay/src/encoder_core.c \
+    libplay/src/fat32.c \
+    libplay/src/hal_board.c \
+    libplay/src/hal_debug_state.c \
+    libplay/src/hal_display_font.c \
+    libplay/src/hal_eve_cmd.c \
+    libplay/src/hal_input.c \
+    libplay/src/hal_keypad_map.c \
+    libplay/src/hal_knobs15.c \
+    libplay/src/hal_knobs_map.c \
+    libplay/src/hal_leds.c \
+    libplay/src/hal_midi_sync.c \
+    libplay/src/hal_touch.c \
+    libplay/src/hal_ui.c \
+    libplay/src/hal_ui_font.c \
+    libplay/src/midi.c \
+    libplay/src/midi_port.c \
+    libplay/src/midi_sync_core.c \
+    libplay/src/sample_wav.c \
+    libplay/src/sd_io.c
+
+LP_IMX_BOARD_SRC := \
+    libplay/boards/imx/board_memory_imx.c \
+    libplay/boards/imx/hal_clock_imx.c \
+    libplay/boards/imx/hal_display_imx.c \
+    libplay/boards/imx/hal_encoder_imx.c \
+    libplay/boards/imx/hal_eve_bus_imx.c \
+    libplay/boards/imx/hal_exception_imx.c \
+    libplay/boards/imx/hal_i2c_imx.c \
+    libplay/boards/imx/hal_irq_priority_imx.c \
+    libplay/boards/imx/hal_keypad_imx.c \
+    libplay/boards/imx/hal_led_frame_imx.c \
+    libplay/boards/imx/hal_midi_uart_imx.c \
+    libplay/boards/imx/hal_sd_imx.c \
+    libplay/boards/imx/hal_semc_imx.c \
+    libplay/boards/imx/hal_systick_imx.c \
+    libplay/boards/imx/hal_time_imx.c \
+    libplay/boards/imx/hal_ws2812_imx.c
+
+LP_IMX_SRC := $(LP_IMX_COMMON_SRC) $(LP_IMX_BOARD_SRC)

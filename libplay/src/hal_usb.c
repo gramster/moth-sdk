@@ -136,9 +136,7 @@ static volatile uint8_t dbg_heal;
 static volatile uint8_t stat_resets;   /* ISR-proof counters, shown in bcdDevice */
 static volatile uint8_t stat_setups;
 
-/* Live firmware stage, readable over EP0 vendor request 0x42 (hal_debug.h). */
-volatile uint8_t hal_debug_stage;
-volatile uint8_t hal_debug_sub;
+/* Live firmware stage is held by hal_debug_state.c and readable over EP0. */
 static volatile bool configured;
 
 /* control-transfer state */
@@ -303,13 +301,8 @@ static uint8_t reply[8];
 static uint8_t dbg_reply[256];
 static uint8_t flash_read_buf[64];  /* 0x48 readback staging (offset 0 is NULL) */
 
-volatile uint32_t hal_debug_input[8];   /* 0x42 90..121 */
-volatile uint32_t hal_debug_extra[4];   /* 0x42 128..143 */
-volatile uint32_t hal_debug_misc[4];    /* app-defined, 0x42 240..255 */
-
-/* Per-image identity: the CRC32 that tools/make_app_image.py patches into
- * hal_app_id (startup.c).  0 for an image that was not packaged. */
-uint32_t hal_build_id;
+/* Per-image identity is populated here from hal_app_id; its storage is shared
+ * with board transports through hal_debug_state.c. */
 
 static void dbg_put32(int off, uint32_t v)
 {

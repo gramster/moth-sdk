@@ -34,6 +34,7 @@ LP_LD_APP   := -T$(LP)/libplay/app.ld      # adds .ramfunc windows and SDRAM .bs
 
 # All drivers (libplay.a), in link order.
 LP_SRC := libplay/src/startup.c libplay/src/hal_board.c libplay/src/hal_clock.c \
+          libplay/src/hal_debug_state.c \
           libplay/src/hal_lmem.c libplay/src/hal_irq_priority.c \
           libplay/src/hal_flash_k66.c \
           libplay/src/hal_diagnostics_k66.c \
@@ -54,6 +55,7 @@ LP_SRC := libplay/src/startup.c libplay/src/hal_board.c libplay/src/hal_clock.c 
 # The minimum set every image needs (boot, clocks, USB, display, SD, panel
 # input), plus newlib stubs for the video.ld heap; apps add drivers to it.
 LP_BASE_SRC := libplay/src/startup.c libplay/src/hal_board.c libplay/src/hal_clock.c \
+               libplay/src/hal_debug_state.c \
                libplay/src/hal_lmem.c libplay/src/hal_irq_priority.c \
                libplay/src/hal_sdram.c libplay/src/hal_pins.c libplay/src/hal_input.c \
                libplay/src/hal_ws2812.c \
