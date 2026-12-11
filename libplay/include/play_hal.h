@@ -58,13 +58,19 @@ typedef enum {
     HAL_IRQ_PRIO_SYSTICK = 0,
     HAL_IRQ_PRIO_PENDSV,
     HAL_IRQ_PRIO_DMA_AUDIO,
-    HAL_IRQ_PRIO_UART4,
+    HAL_IRQ_PRIO_DIN_MIDI,
     HAL_IRQ_PRIO_USB,
-    HAL_IRQ_PRIO_PORTE,
-    HAL_IRQ_PRIO_PIT,
-    HAL_IRQ_PRIO_WS2812,
+    HAL_IRQ_PRIO_PANEL_INPUT,
+    HAL_IRQ_PRIO_TIMER,
+    HAL_IRQ_PRIO_LED_TX,
     HAL_IRQ_PRIO_COUNT
 } hal_irq_prio_id;
+
+/* Source compatibility for applications using the original K66 names. */
+#define HAL_IRQ_PRIO_UART4 HAL_IRQ_PRIO_DIN_MIDI
+#define HAL_IRQ_PRIO_PORTE HAL_IRQ_PRIO_PANEL_INPUT
+#define HAL_IRQ_PRIO_PIT HAL_IRQ_PRIO_TIMER
+#define HAL_IRQ_PRIO_WS2812 HAL_IRQ_PRIO_LED_TX
 
 typedef struct {
     const char *name;

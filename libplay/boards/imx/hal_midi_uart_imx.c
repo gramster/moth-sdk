@@ -84,7 +84,7 @@ void hal_midi_uart_init(void)
     midi_parser_init(&parser);
     midi_encoder_init(&encoder, false);
     (void)hal_irq_imx_set_handler(UART_IRQ, hal_midi_uart_handler);
-    (void)hal_irq_priority_set(HAL_IRQ_PRIO_UART4, 0x40u);
+    (void)hal_irq_priority_set(HAL_IRQ_PRIO_DIN_MIDI, 0x40u);
     *reg(0xe000e280u) = 1u << UART_IRQ; /* clear pending */
     *reg(0xe000e100u) = 1u << UART_IRQ; /* enable */
     *reg(UART_BASE + 0x18u) = CTRL_RE | CTRL_TE | CTRL_RIE;
