@@ -122,6 +122,7 @@ $(eval $(call HOST_TEST,midi-sync-test,tests/midi/test_sync.c libplay/src/midi_s
 $(eval $(call HOST_TEST,audio-out-test,tests/audio/test_output.c libplay/src/audio_out_core.c))
 $(eval $(call HOST_TEST,sgtl5000-test,tests/audio/test_sgtl5000.c libplay/src/hal_sgtl5000.c))
 $(eval $(call HOST_TEST,sample-wav-test,tests/sample/test_sample.c libplay/src/sample_wav.c))
+$(eval $(call HOST_TEST,fw-image-k66-test,tests/test_fw_image_k66.c libplay/src/fw_image_k66.c))
 build/board-test-k66: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
 	@mkdir -p $(dir $@)
 	$(HOST) tests/test_board.c libplay/src/hal_board.c -o $@
@@ -219,7 +220,7 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
+test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:
