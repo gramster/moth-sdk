@@ -33,6 +33,7 @@ def check(qemu, machine, image, board_id, app_origin, extra=None):
             raise RuntimeError(f"{machine}: no QMP greeting")
         reply(proc, {"execute": "qmp_capabilities"})
         deadline = time.monotonic() + 3
+        last_extra = None
         while time.monotonic() < deadline:
             result = reply(proc, {"execute": "human-monitor-command",
                                   "arguments": {"command-line":
@@ -45,13 +46,18 @@ def check(qemu, machine, image, board_id, app_origin, extra=None):
                 if actual != expected:
                     raise RuntimeError(f"{machine}: {actual!r} != {expected!r}")
                 if extra is not None:
-                    if len(words) < 5 or int(words[4], 16) != extra:
-                        raise RuntimeError(f"{machine}: extra marker != {extra}")
+                    last_extra = int(words[4], 16) if len(words) >= 5 else None
+                    if last_extra != extra:
+                        time.sleep(0.05)
+                        continue
                 print(f"{machine}: reset executed at 0x{app_origin:08x}; "
                       f"board marker {board_id} in DTCM")
                 return
             time.sleep(0.05)
-        raise RuntimeError(f"{machine}: reset probe did not write its marker")
+        if extra is None:
+            raise RuntimeError(f"{machine}: reset probe did not write its marker")
+        raise RuntimeError(f"{machine}: expected extra marker {extra}, "
+                           f"last observed {last_extra}")
     finally:
         proc.terminate()
         proc.wait(timeout=3)
