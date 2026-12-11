@@ -11,7 +11,11 @@
 board_vectors:
     .word _stack_top
     .word Reset_Handler
-    .rept 238
+    .rept 13
+    .word Default_Handler
+    .endr
+    .word SysTick_Handler
+    .rept 224
     .word Default_Handler
     .endr
 
@@ -98,3 +102,5 @@ zero_words:
 .thumb_func
 Default_Handler:
     b Default_Handler
+.weak SysTick_Handler
+.thumb_set SysTick_Handler, Default_Handler

@@ -344,3 +344,29 @@ clock-probes-emulator-test: clock-probes
 	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
 		--images build/clock-probes --extra 1129073441
 .PHONY: clock-probes-emulator-test
+
+# M7 vector-table/SysTick check using the measured core rate.
+IMX_SYSTICK_SRC := libplay/boards/imx/startup.S \
+                   libplay/boards/imx/systick_probe.c \
+                   libplay/boards/imx/hal_time_imx.c \
+                   libplay/boards/imx/hal_systick_imx.c \
+                   libplay/src/hal_board.c
+build/systick-probes/probe-rt.elf: $(IMX_SYSTICK_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_SYSTICK_SRC) -lgcc -o $@
+build/systick-probes/probe-plus.elf: $(IMX_SYSTICK_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_SYSTICK_SRC) -lgcc -o $@
+build/systick-probes/probe-%.bin: build/systick-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+systick-probes: build/systick-probes/probe-rt.bin build/systick-probes/probe-plus.bin
+.PHONY: systick-probes
+systick-probes-emulator-test: systick-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/systick-probes --extra 1398362964
+.PHONY: systick-probes-emulator-test
