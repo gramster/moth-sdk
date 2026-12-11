@@ -25,6 +25,19 @@ board_vectors:
 .thumb_func
 Reset_Handler:
     cpsid i
+    /* Configure the 16 x 32 KiB FlexRAM banks before the first stack or
+     * ITCM access. This application executes from FlexSPI during startup.
+     * 0xAAAAFF55: 128 KiB OCRAM, 128 KiB ITCM, 256 KiB DTCM. RT1062 also
+     * has a separate 512 KiB OCRAM block. */
+    ldr r0, =0x400ac044
+    ldr r1, =0xaaaaff55
+    str r1, [r0]
+    ldr r0, =0x400ac040
+    ldr r1, [r0]
+    orr r1, r1, #4
+    str r1, [r0]
+    dsb
+    isb
     ldr r0, =_stack_top
     msr msp, r0
     ldr r0, =0xe000ed08
