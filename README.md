@@ -30,11 +30,13 @@ because PlayEmu starts without Polyend's loader. These checks do not establish
 the clock state or SDRAM timing on physical RT and Play+ boards, and the full
 SDK application build still targets K66.
 
-The logical LED frame now follows the selected board: K66 and RT have two
-slots per keypad position (322 total), while Play+ has one (161 total).
+The logical LED frame now follows the selected board: the hardware-tested
+K66 Moth driver addresses two 24-bit wire slots per keypad position (322
+total), while both M7 stock images use one 48-byte entry per position (161
+total).
 `make led-test led-test-rt led-test-plus` checks all three mappings. Stock
-firmware traces establish the different frame lengths and encodings, but
-the i.MX LED transport and the Play+ physical channel order are still being
+firmware traces establish the M7 frame length and encoding, but
+the i.MX LED transport and physical channel order are still being
 verified; the M7 app does not yet drive LEDs.
 
 ## Layout

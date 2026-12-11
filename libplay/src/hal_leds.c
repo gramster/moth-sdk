@@ -10,12 +10,12 @@
  *
  * hal_ws2812_frame() owns the wire transport (0x07/0x3F bit expansion).  This
  * file maps pad/button positions to chain indices and holds the RGB frame.
- * K66 and RT keypad ids 0..159 own two consecutive wire slots, 2*id and
- * 2*id+1. Play+ uses one wire slot per keypad id. The
+ * The K66 Moth driver addresses two consecutive 24-bit wire slots for each
+ * keypad id. Both M7 stock images use one 48-byte logical entry per id. The
  * 160 pads are an 8-row x 20-column grid numbered row-major: pad = row*20 + col.
  * Columns 0..15 are the main block and columns 16..19 are the four rightmost
  * pads of the same row (ids 16..19, 36..39, ..., 156..159). The final slot
- * (320/321 on K66 and RT, 160 on Play+) is not a keypad pad. The six mux
+ * (320/321 on K66, 160 on RT and Play+) is not a keypad pad. The six mux
  * buttons have no WS2812 index.
  */
 #include "play_hal.h"
@@ -51,7 +51,7 @@ void hal_leds_set_index(int index, uint8_t r, uint8_t g, uint8_t b)
 void hal_leds_set_keypad(int id, uint8_t r, uint8_t g, uint8_t b)
 {
     if (id < 0 || id >= HAL_LED_KEYPAD) return;
-#if defined(LIBPLAY_BOARD_PLUS)
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
     hal_leds_set_index(id, r, g, b);
 #else
     hal_leds_set_index(id * 2, r, g, b);

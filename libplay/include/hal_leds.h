@@ -10,11 +10,11 @@
 
 #include <stdint.h>
 
-#if defined(LIBPLAY_BOARD_PLUS)
-/* Stock Play+ transfers 161 indexed RGB slots in a 7728-byte SPI frame. */
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+/* Both M7 stock images transfer 161 indexed slots in a 7728-byte frame. */
 #define HAL_LED_CHAIN 161
 #else
-/* K66 and RT stock frames each contain 322 RGB slots. */
+/* The hardware-tested K66 Moth driver addresses 322 24-bit wire slots. */
 #define HAL_LED_CHAIN 322
 #endif
 #define HAL_LED_PADS 160          /* 8 rows x 20 columns, id = row*20+col */

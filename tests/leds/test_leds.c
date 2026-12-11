@@ -6,7 +6,7 @@
 #include "play_hal.h"
 #include "hal_leds.h"
 
-#if defined(LIBPLAY_BOARD_PLUS)
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
 #define LED_PER_PAD 1
 #else
 #define LED_PER_PAD 2
@@ -31,7 +31,7 @@ static void test_pad_map(void)
     int i0 = hal_leds_pad_index(0, 0) * LED_PER_PAD;
     CHECK(f[i0 * 3] == 1 && f[i0 * 3 + 1] == 2 && f[i0 * 3 + 2] == 3,
           "pad 0,0 led0");
-#if !defined(LIBPLAY_BOARD_PLUS)
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
     CHECK(f[(i0 + 1) * 3] == 1 && f[(i0 + 1) * 3 + 1] == 2 &&
           f[(i0 + 1) * 3 + 2] == 3, "pad 0,0 led1");
 #endif
@@ -40,7 +40,7 @@ static void test_pad_map(void)
     int idx = hal_leds_pad_index(7, 15) * LED_PER_PAD;
     CHECK(f[idx * 3] == 4 && f[idx * 3 + 1] == 5 && f[idx * 3 + 2] == 6,
           "pad 7,15 led0");
-#if !defined(LIBPLAY_BOARD_PLUS)
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
     CHECK(f[(idx + 1) * 3] == 4, "pad 7,15 led1");
 #endif
     CHECK(hal_leds_pad_index(0, 0) == 0, "pad 0,0 id");
@@ -80,7 +80,7 @@ static void test_pad_unique(void)
             int a = id * LED_PER_PAD;
             CHECK(f[a * 3] == (uint8_t)id && f[a * 3 + 1] == (uint8_t)(id >> 8) &&
                   f[a * 3 + 2] == 0x5A, "pad %d,%d led0", r, c);
-#if !defined(LIBPLAY_BOARD_PLUS)
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
             int b = a + 1;
             CHECK(f[b * 3] == (uint8_t)id && f[b * 3 + 1] == (uint8_t)(id >> 8) &&
                   f[b * 3 + 2] == 0x5A, "pad %d,%d led1", r, c);
@@ -103,13 +103,13 @@ static void test_keypad_map(void)
     const uint8_t *f = hal_leds_frame();
     CHECK(f[128 * LED_PER_PAD * 3] == 10, "keypad 128");
     CHECK(f[159 * LED_PER_PAD * 3 + 2] == 15, "keypad 159");
-#if !defined(LIBPLAY_BOARD_PLUS)
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
     CHECK(f[257 * 3] == 10, "keypad 128 second LED");
     CHECK(f[319 * 3 + 2] == 15, "keypad 159 second LED");
 #endif
     hal_leds_set_keypad(160, 1, 1, 1);
     CHECK(f[160 * 3] == 0, "keypad 160 ignored");
-#if !defined(LIBPLAY_BOARD_PLUS)
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
     CHECK(f[321 * 3] == 0, "keypad 160 second LED ignored");
 #endif
 }
