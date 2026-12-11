@@ -110,8 +110,9 @@ remain unknown; applications can decide how to use the event.
 single-block read/write/readback, a resumable CMD24 write that yields across
 calls, resumable three- and two-block CMD25 sessions with and without ACMD23/automatic
 CMD12, abort and reinitialization, fast clock selection, and CMD13 sync on
-disposable emulator cards. M7 bulk reads currently use repeated CMD17;
-physical card timing remains unverified.
+disposable emulator cards. M7 bulk reads now use CMD18 with automatic CMD12;
+the probe checks a three-sector readback. Physical card timing remains
+unverified.
 
 Applications can use `hal_sgtl5000.h` to configure the Play-family codec
 without depending on Moth. The caller supplies the I2C bus, codec address,

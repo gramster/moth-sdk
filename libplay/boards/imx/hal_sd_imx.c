@@ -513,11 +513,80 @@ void hal_sd_write_multi_abort(hal_sd_multi_t *m)
 
 int hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count)
 {
-    if (!dst || !count || count > UINT32_MAX - block ||
-        count > UINT32_MAX / 512u) return -1;
-    for (uint32_t i = 0; i < count; i++)
-        if (hal_sd_read_block(block + i, (uint8_t *)dst + i * 512u) != 0) return -1;
-    return 0;
+    uint32_t address;
+    if (!count) return 0;
+    if (count == 1u) return hal_sd_read_block(block, dst);
+    if (!dst || count > 0xffffu || active_write || active_multi ||
+        count - 1u > UINT32_MAX - block ||
+        block_address(block, &address) != 0 ||
+        (uint64_t)block + count > sector_count)
+        return -1;
+    if (wait_bits(USDHC + 0x24u, PRS_CIHB | PRS_CDIHB, 0, 100000u) != 0)
+        return -1;
+    *reg(USDHC + 0x30u) = 0xffffffffu;
+    *reg(USDHC + 0x04u) = (count << 16) | 512u;
+    *reg(USDHC + 0x44u) = (*reg(USDHC + 0x44u) & ~(0xffu << 16)) |
+                            (16u << 16);
+    *reg(USDHC + 0x48u) = (*reg(USDHC + 0x48u) & ~0xb7u) |
+                            MIX_DTDSEL | MIX_BCEN | MIX_MSBSEL | MIX_AC12EN;
+    *reg(USDHC + 0x08u) = address;
+    *reg(USDHC + 0x0cu) = (18u << 24) | XF_DPSEL | (2u << 16) |
+                            XF_CCCEN | XF_CICEN;
+    hal_sd_last_fail.sub = 30u;
+    uint32_t start = (uint32_t)hal_micros();
+    for (;;) {
+        uint32_t status = *reg(USDHC + 0x30u);
+        if (status & (IRQ_CMD_ERR | IRQ_DATA_ERR)) goto fail;
+        if (status & IRQ_CC) {
+            uint32_t response = *reg(USDHC + 0x10u);
+            *reg(USDHC + 0x30u) = IRQ_CC;
+            if (response & R1_ERROR_MASK) goto fail;
+            break;
+        }
+        if ((uint32_t)hal_micros() - start >= 100000u) goto fail;
+    }
+    uint8_t *bytes = (uint8_t *)dst;
+    for (uint32_t batch = 0u; batch < count * 8u; batch++) {
+        hal_sd_last_fail.sub = 31u;
+        start = (uint32_t)hal_micros();
+        for (;;) {
+            uint32_t status = *reg(USDHC + 0x30u);
+            if (status & (IRQ_CMD_ERR | IRQ_DATA_ERR)) goto fail;
+            if ((status & IRQ_BRR) || (*reg(USDHC + 0x24u) & PRS_BREN))
+                break;
+            if ((uint32_t)hal_micros() - start >= 150000u) goto fail;
+        }
+        for (unsigned word = 0u; word < 16u; word++) {
+            uint32_t value = *reg(USDHC + 0x20u);
+            uint32_t off = batch * 64u + word * 4u;
+            bytes[off] = (uint8_t)value;
+            bytes[off + 1u] = (uint8_t)(value >> 8);
+            bytes[off + 2u] = (uint8_t)(value >> 16);
+            bytes[off + 3u] = (uint8_t)(value >> 24);
+        }
+        *reg(USDHC + 0x30u) = IRQ_BRR;
+    }
+    hal_sd_last_fail.sub = 32u;
+    start = (uint32_t)hal_micros();
+    for (;;) {
+        uint32_t status = *reg(USDHC + 0x30u);
+        if (status & (IRQ_CMD_ERR | IRQ_DATA_ERR)) goto fail;
+        if (status & IRQ_TC) {
+            *reg(USDHC + 0x30u) = IRQ_TC;
+            hal_sd_reads += count;
+            return 0;
+        }
+        if ((uint32_t)hal_micros() - start >= 500000u) goto fail;
+    }
+fail:
+    hal_sd_last_fail.irqstat = *reg(USDHC + 0x30u);
+    hal_sd_last_fail.prsstat = *reg(USDHC + 0x24u);
+    hal_sd_last_fail.block = block;
+    hal_sd_last_fail.code = 18u;
+    *reg(USDHC + 0x2cu) |= 1u << 26; /* reset DAT before CMD12 */
+    (void)command(12u, 0u, 4u, 0u);
+    card_ready = 0u;
+    return -1;
 }
 
 int hal_sd_sync(void)

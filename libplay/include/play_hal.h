@@ -351,8 +351,8 @@ typedef struct {
 int  hal_sd_init(void);              /* 0 = card selected and ready        */
 int  hal_sd_set_clock(int fast);     /* slow/fast board clock; 0 on success */
 int  hal_sd_read_block(uint32_t block, void *dst);
-/* Bulk read: K66 uses CMD18 for consecutive blocks; the M7 backend currently
- * loops over CMD17. Returns 0 on success. */
+/* Bulk read: CMD18 for consecutive blocks on all Play boards.
+ * Returns 0 on success. */
 int  hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count);
 int  hal_sd_write_block(uint32_t block, const void *src);
 

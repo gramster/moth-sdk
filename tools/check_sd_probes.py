@@ -46,7 +46,7 @@ def check(qemu, image, card, machine, board_id, origin, out_dir):
                     if words[:4] != [0x4d4f5448, board_id, origin, 0x80000000]:
                         raise RuntimeError(f"{machine}: board marker {words[:4]!r}")
                     if words[4] == 0x53442121:
-                        print(f"{machine}: SDK SD CMD24/CMD25, abort, readback and sync passed")
+                        print(f"{machine}: SDK SD CMD18/CMD24/CMD25, abort and sync passed")
                         return
                 time.sleep(0.05)
             raise RuntimeError(f"{machine}: SD probe stopped at {last!r}")

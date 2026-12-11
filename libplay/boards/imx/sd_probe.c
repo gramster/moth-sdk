@@ -132,6 +132,23 @@ int main(void)
                 for (;;) { }
             }
     }
+    for (unsigned i = 0u; i < sizeof blocks; i++) blocks[i] = 0u;
+    uint32_t reads_before = hal_sd_reads;
+    if (hal_sd_read_blocks(100003u, blocks, 3u) != 0 ||
+        hal_sd_reads != reads_before + 3u ||
+        hal_sd_read_blocks(100003u, blocks, 0u) != 0) {
+        marker[4] = 0xb0u;
+        marker[5] = hal_sd_last_fail.code;
+        marker[6] = hal_sd_last_fail.irqstat;
+        marker[8] = hal_sd_last_fail.sub;
+        for (;;) { }
+    }
+    for (unsigned i = 0u; i < sizeof blocks; i++)
+        if (blocks[i] != (uint8_t)(i ^ (i >> 8) ^ 0x6du)) {
+            marker[4] = 0xb1u;
+            marker[8] = i;
+            for (;;) { }
+        }
     hal_sd_multi_use_acmd23 = 0u;
     hal_sd_multi_use_ac12 = 0u;
     if (hal_sd_write_multi_start(&multi, 100006u, 2u) != 0) {
