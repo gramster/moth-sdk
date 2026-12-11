@@ -1,0 +1,35 @@
+/* RT1062 Play-family runtime bring-up after startup_app.S has initialized
+ * SEMC and copied the application's initialized sections. */
+#include "play_hal.h"
+#include "hal_debug.h"
+#include "hal_exception_imx.h"
+#include "hal_i2c.h"
+#include "hal_time_imx.h"
+
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
+#error "Select Play RT or Play+ for the i.MX runtime"
+#endif
+
+void hal_init(void)
+{
+    hal_debug_stage = 0x10u;
+    hal_debug_sub = 0u;
+    hal_time_imx_init();
+    if (hal_time_imx_calibrate_cycles_per_us() == 0u) {
+        hal_debug_stage = 0xe6u;
+        for (;;) { }
+    }
+    hal_exception_imx_init();
+    hal_irq_priority_init();
+
+    hal_debug_stage = 0x11u;
+    hal_usb_init();
+    hal_debug_stage = 0x12u;
+
+    hal_i2c_init();
+    hal_debug_stage = 0x19u;
+    hal_input_init();
+    hal_debug_stage = 0x1au;
+    hal_systick_init();
+    hal_debug_stage = 0x1cu;
+}
