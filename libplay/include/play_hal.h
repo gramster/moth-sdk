@@ -19,6 +19,14 @@
 #include <stdint.h>
 #include "hal_board.h"
 
+/* Legacy K66 services have no RT/Play+ backend. Keep their declarations for
+ * existing K66 applications, but do not advertise them to M7 builds. */
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+#define HAL_HAS_K66_LEGACY_API 0
+#else
+#define HAL_HAS_K66_LEGACY_API 1
+#endif
+
 #define HAL_SAMPLE_RATE     44100u
 #define HAL_BLOCK_FRAMES    128u          /* frames per callback            */
 
@@ -128,7 +136,9 @@ typedef struct {
 } hal_event;
 
 void     hal_display_init(void);
+#if HAL_HAS_K66_LEGACY_API
 void     hal_video_test_colour(uint16_t c);
+#endif
 uint32_t hal_eve_read_reg(uint32_t addr);
 uint8_t hal_spi2_xfer(uint8_t b);   /* synchronous SPI2 byte (hal_display.c) */
 extern volatile uint32_t hal_spi2_timeouts;
@@ -211,7 +221,9 @@ uint8_t  hal_display_snapshot_rotate(void);
 int      hal_display_snapshot_read(uint32_t off, void *buf, uint32_t len);
 
 void     hal_init(void);
+#if HAL_HAS_K66_LEGACY_API
 void     hal_clock_init(void);
+#endif
 void     hal_systick_init(void);
 void     hal_ws2812_init(void);
 /* Main-loop only: the frame start/cleanup halts SPI0, clears the FIFOs and
@@ -231,10 +243,12 @@ extern volatile uint32_t hal_ramfunc_hi_errors;  /* .ramfunc_hi verify (app.ld) 
 extern const volatile uint32_t hal_app_id;
 extern uint32_t hal_build_id;
 extern volatile uint32_t hal_eve_id;
+#if HAL_HAS_K66_LEGACY_API
 void     hal_clock_app_init(void);
 void     hal_sdram_init(void);
+#endif
 void     hal_audio_start(hal_audio_cb cb);
-void     hal_audio_amp(int on);          /* PA5 amp enable, 1 = on        */
+void     hal_audio_amp(int on);          /* board audio output enable        */
 void     hal_audio_path(uint16_t sss);     /* SGTL5000 SSS_CTRL routing */
 void     hal_audio_output_set_db(float db);
 void     hal_audio_output_mute(int mute);
@@ -266,20 +280,24 @@ uint32_t hal_millis(void);
 void     hal_systick_cost(uint32_t *mean, uint32_t *max, uint32_t *n);
 void     hal_systick_cost_reset(void);
 
-/* Retained boot/fault record at 0x1FFF7FF0 (SRAM_L, untouched by the app):
+/* K66 retained boot/fault record at 0x1FFF7FF0 (SRAM_L, untouched by the app):
  * [0] stage (0xB0070000|n) or fault (0xDEAD0000|stage), [1] CFSR, [2] HFSR,
  * [3] fault PC, [4] LR, [5] xPSR, [6] heartbeat, [19] bootloader handoff MSP. */
+#if HAL_HAS_K66_LEGACY_API
 void     hal_boot_stage(uint32_t stage);
 void     hal_boot_heartbeat(void);
 void     hal_boot_fault(void);            /* record a fault here and halt     */
 void     hal_panic(void);                 /* same as hal_boot_fault()         */
+#endif
 
-/* --- USB device (hal_usb.c; USB-MIDI class API in hal_usb_midi.h) -------- */
+/* --- USB device (board backend; parsed MIDI API in midi_port.h) --------- */
 void     hal_usb_init(void);
-void     hal_usb_handler(void);         /* IRQ53, wired in startup.c        */
+void     hal_usb_handler(void);
 void     hal_usb_poll(void);
+#if HAL_HAS_K66_LEGACY_API
 void     hal_usb_set_midi_sink(void (*sink)(uint8_t byte));
 void     hal_usb_midi_send(const uint8_t *bytes, int n);
+#endif
 bool     hal_usb_configured(void);
 
 /* --- panel event stream (producer = SysTick tick, consumer = the app) ---- */
@@ -295,6 +313,7 @@ void     hal_input_push(uint8_t type, uint8_t id, int16_t value);
  * while no conflict has happened.
  *   hal_pin_fault = 0x80000000 | port<<24 | pin<<16 | owner<<8 | requester
  * (owner/requester are hal_pin_owner values; owner = 0 for a bad argument). */
+#if HAL_HAS_K66_LEGACY_API
 typedef enum {
     HAL_PIN_FREE = 0,
     HAL_PIN_SDRAM,          /* PORTB/C/D ALT5, SDRAM                    */
@@ -316,6 +335,7 @@ typedef enum {
 bool     pin_claim(uint8_t port, uint8_t pin, uint8_t owner);
 extern volatile uint32_t hal_pin_fault;         /* 0 = no conflict          */
 extern volatile uint32_t hal_pin_fault_count;   /* refused claims           */
+#endif
 
 /* --- SD card on the board's SDHC controller (polled PIO) ----------------- */
 typedef struct {
@@ -329,16 +349,17 @@ typedef struct {
 } hal_sd_timing_t;
 
 int  hal_sd_init(void);              /* 0 = card selected and ready        */
-int  hal_sd_set_clock(int fast);     /* 0 = 375 kHz, 1 = 6 MHz; 0 on success */
+int  hal_sd_set_clock(int fast);     /* slow/fast board clock; 0 on success */
 int  hal_sd_read_block(uint32_t block, void *dst);
 /* Bulk read: K66 uses CMD18 for consecutive blocks; the M7 backend currently
  * loops over CMD17. Returns 0 on success. */
 int  hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count);
 int  hal_sd_write_block(uint32_t block, const void *src);
 
-/* Resumable multi-block write: CMD25 with ACMD23 pre-erase.  Start once,
+/* K66 resumable multi-block write: CMD25 with ACMD23 pre-erase. Start once,
  * then call step() with the next block until it returns 0.  A step spends
  * at most `budget_us` on the FIFO/card-busy waits. */
+#if HAL_HAS_K66_LEGACY_API
 typedef struct {
     uint32_t block, count, index, words;
     uint32_t started_us;
@@ -350,6 +371,7 @@ int  hal_sd_write_multi_start(hal_sd_multi_t *m, uint32_t block,
 int  hal_sd_write_multi_step(hal_sd_multi_t *m, const void *block_src,
                              uint32_t budget_us);
 void hal_sd_write_multi_abort(hal_sd_multi_t *m);
+#endif
 
 /* Resumable single-block CMD24 write.  start() issues
  * the command; step() fills/polls with the caller's budget and returns busy
@@ -381,8 +403,10 @@ int  hal_sd_ready(void);
  * device's sync hook so an atomic rename cannot outrun the card cache. */
 int  hal_sd_sync(void);
 
-/* EVE frame path (hal_video.c). */
+/* K66 EVE frame path (hal_video.c). */
+#if HAL_HAS_K66_LEGACY_API
 void hal_video_display_rects(void);  /* R/G/B COLOR_RGB rectangles only */
 void hal_video_display_test(void);   /* 4-quadrant RGB565 bitmap only */
 void hal_video_present_rgb565(const uint16_t *src);
 uint32_t hal_video_frames(void);
+#endif

@@ -1,10 +1,11 @@
 # Play-family SDK API portability
 
-`play_hal.h` is the historical K66 API. Moth links on all three boards because
-it uses a supported subset; the header alone does not promise that every
-declared symbol exists on Play RT or Play+. This inventory compares the K66
-and RT SDK objects used by Moth before dead-code removal. The RT and Play+
-source manifests are the same, selected by board define.
+`play_hal.h` includes the historical K66 API. Moth links on all three boards
+because it uses a supported subset. K66-only declarations are now hidden when
+`LIBPLAY_BOARD_RT` or `LIBPLAY_BOARD_PLUS` is selected, and
+`HAL_HAS_K66_LEGACY_API` is zero for those targets. This inventory compares
+the K66 and RT SDK objects used by Moth before dead-code removal. The RT and
+Play+ source manifests are the same, selected by board define.
 
 ## Available on all three boards
 
@@ -20,7 +21,7 @@ root Makefile and Moth's `docs/PLAY_FAMILY_PORT.md` for test scope.
 The IRQ cost API also links on every board. M7 records SysTick automatically;
 other IRQ IDs require their handler to call `hal_irq_cost_add()`.
 
-## Declared in `play_hal.h`, absent from the M7 source manifest
+## K66-only calls hidden from M7 builds
 
 | Area | Calls | Status |
 | --- | --- | --- |
@@ -33,7 +34,6 @@ other IRQ IDs require their handler to call `hal_irq_cost_add()`.
 Other public headers contain board-specific facilities (`hal_flash_k66.h`,
 `hal_semc_imx.h`, etc.). Applications should build the source manifest for
 their target and link a minimal use of each needed API before depending on it.
-The next cross-board SDK work is to move the portable API into a header whose
-declarations are actually linked on all boards, retain K66 compatibility in
-`play_hal.h`, and fill missing services where applications need them. This
-inventory is a link-surface audit, not a physical hardware test.
+The remaining cross-board SDK work is to fill missing services where
+applications need them. This inventory is a link-surface audit, not a physical
+hardware test.
