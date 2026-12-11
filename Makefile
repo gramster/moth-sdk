@@ -121,6 +121,20 @@ $(eval $(call HOST_TEST,midi-test,tests/midi/test_midi.c libplay/src/midi.c))
 $(eval $(call HOST_TEST,midi-sync-test,tests/midi/test_sync.c libplay/src/midi_sync_core.c))
 $(eval $(call HOST_TEST,audio-out-test,tests/audio/test_output.c libplay/src/audio_out_core.c))
 $(eval $(call HOST_TEST,sample-wav-test,tests/sample/test_sample.c libplay/src/sample_wav.c))
+build/board-test-k66: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
+	@mkdir -p $(dir $@)
+	$(HOST) tests/test_board.c libplay/src/hal_board.c -o $@
+build/board-test-rt: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_RT tests/test_board.c libplay/src/hal_board.c -o $@
+build/board-test-plus: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_PLUS tests/test_board.c libplay/src/hal_board.c -o $@
+board-test: build/board-test-k66 build/board-test-rt build/board-test-plus
+	@./build/board-test-k66
+	@./build/board-test-rt
+	@./build/board-test-plus
+
 $(eval $(call HOST_TEST,encoder-test,tests/encoder/test_encoder.c libplay/src/encoder_core.c))
 $(eval $(call HOST_TEST,knob-test,tests/knobs/test_knobs.c libplay/src/hal_knobs_map.c))
 $(eval $(call HOST_TEST,knob15-test,tests/knobs/test_knobs15.c libplay/src/hal_knobs15.c libplay/src/hal_knobs_map.c libplay/src/encoder_core.c))
@@ -189,7 +203,7 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: midi-test midi-sync-test audio-out-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test ui-test \
+test: board-test midi-test midi-sync-test audio-out-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:

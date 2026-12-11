@@ -151,16 +151,17 @@ static uint8_t set_address_value;
 
 static void (*midi_sink)(uint8_t byte);
 
+/* Common control endpoint diagnostics and host command injection. */
+static volatile uint32_t dbg_out_tok[5], dbg_set_if;
+#define INJ_CAP 32u
+static volatile uint16_t inj_q[INJ_CAP][2];
+static volatile uint8_t inj_head, inj_tail;
+
 #if HAL_USB_MIDI
 static volatile bool midi_tx_busy;
 static volatile uint32_t midi_clock_count;
 static volatile uint32_t midi_last_clock_us;
 static void usb_midi_rx(const uint8_t *data, int n);
-static volatile uint32_t dbg_out_tok[5], dbg_set_if;
-/* Host command inject ring (vendor request 0x4E). */
-#define INJ_CAP 32u
-static volatile uint16_t inj_q[INJ_CAP][2];
-static volatile uint8_t inj_head, inj_tail;
 #endif
 
 /* ---------------------------------------------------------- descriptors -- */

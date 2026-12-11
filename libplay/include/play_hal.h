@@ -17,6 +17,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "hal_board.h"
 
 #define HAL_SAMPLE_RATE     44100u
 #define HAL_BLOCK_FRAMES    128u          /* frames per callback            */

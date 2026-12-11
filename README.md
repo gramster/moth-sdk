@@ -4,6 +4,15 @@ An open-source bare-metal C SDK and host simulator for the NXP MK66FN2M0-based P
 
 > **Disclaimer:** This is an unofficial community SDK. It is not affiliated with, endorsed by, or supported by Polyend. Flashing your own firmware is at your own risk.
 
+## Play-family port status
+
+The K66 firmware drivers are the only tested device backend. `hal_board_info()`
+now records the distinct K66, original Play RT, and Play+ application origins
+and external RAM banks; see `libplay/include/hal_board.h`. RT and Play+ hardware
+backends, image packaging, and hardware verification remain in progress. The
+board profile does not make a K66 firmware image portable to an RT board.
+Moth's integration and verification plan is in its `docs/PLAY_FAMILY_PORT.md`.
+
 ## Layout
 
 - `libplay/`: the hardware abstraction library: `include/` (start with `play_hal.h`), `src/` (drivers, startup code), linker scripts and `app.mk` (build rules for apps).
