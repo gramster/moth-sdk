@@ -78,6 +78,11 @@ uint16_t hal_knobs_adc(int channel)
 void hal_buttons_mux_init(void)
 {
     scan_ready = 0u;
+    /* This init runs before the encoder backend. Enable the clocks for the
+     * GPIO blocks and pin mux here instead of inheriting loader state. */
+    *reg(0x400fc000u, 0x68u) |= 3u << 30; /* CCGR0 CG15: GPIO2 */
+    *reg(0x400fc000u, 0x6cu) |= 3u << 26; /* CCGR1 CG13: GPIO1 */
+    *reg(0x400fc000u, 0x78u) |= 3u << 2;  /* CCGR4 CG1: IOMUXC */
     /* ALT5 GPIO: the four mux select pads and its input pad. */
     *reg(0x401f8000u, 0x17cu) = 5u; /* GPIO_B1_00 / GPIO2_IO16 */
     *reg(0x401f8000u, 0x180u) = 5u; /* GPIO_B1_01 / GPIO2_IO17 */
