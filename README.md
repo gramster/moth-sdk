@@ -27,8 +27,23 @@ repeated input tick interrupts using the measured core rate.
 Moth's `apps/port_probe` runs the actual SEMC initializer and checks both RAM
 banks with `make memory-check`; this uses a probe-only safe FlexSPI clock state
 because PlayEmu starts without Polyend's loader. These checks do not establish
-the clock state or SDRAM timing on physical RT and Play+ boards, and the full
-SDK application build still targets K66.
+the clock state or SDRAM timing on physical RT and Play+ boards. The full Moth
+application now links and boots in PlayEmu on both M7 targets with a serialized
+project and audible PCM; neither image has been tested on hardware.
+
+The RT1062's configurable FlexRAM is 512 KiB total. The SDK M7 reset entry
+selects 128 KiB ITCM, 256 KiB DTCM and 128 KiB OCRAM before copying data or
+using the stack. The linker definitions enforce the corresponding TCM bounds;
+the separate fixed 512 KiB OCRAM remains available at `0x20200000`. Moth's
+QEMU integration checks the FlexRAM register writes and linker stack top.
+
+`tools/make_m7_image.py` emits a single-stream Intel HEX candidate. For
+example, run `python3 tools/make_m7_image.py --board plus --elf app.elf --input app.bin --output app-offline.ppf`. It
+checks the ELF vector origin against the selected board, confirms the binary
+contains those vectors, and checks the reset, stack and flash bounds. The
+result is for offline inspection until each board's bootloader acceptance
+and recovery procedure have been established; the original Play update may
+also require a separate K66 stream.
 
 The logical LED frame now follows the selected board: the hardware-tested
 K66 Moth driver addresses two 24-bit wire slots per keypad position (322
@@ -41,7 +56,7 @@ its host test can also compare against a local raw PlayEmu capture. The
 shared RT/Play+ LPSPI4 and eDMA sender now drives this frame from an OCRAM
 buffer. Run `make led-probes-emulator-test` to check initialization, two
 successive DMA transfers, and the captured frame on both emulator models.
-This is a probe result, not a Moth app link or a hardware waveform/color
+This is an emulator result, not a hardware waveform/color
 test. Physical channel order and pad wiring remain unverified.
 
 The RT/Play+ FT81x bus now has an LPSPI3 backend under
@@ -51,8 +66,8 @@ through `hal_eve_read_reg`, verify RAM_G readback and CRC, and submit a
 display-list swap after the LED bus has configured their shared clock root.
 The probe also sends text through the FT81x CMDB path and verifies a UI
 rectangle display list. The shared command writer uses the measured M7 core
-cycle rate for its timeouts. The full Moth app and physical panel timing
-still need validation.
+cycle rate for its timeouts. Moth's full app reaches display swaps in QEMU;
+physical panel timing still needs validation.
 The command-list, RAM_G font-upload and video writers now use a shared
 board-selected EVE byte transport, and compile for K66, RT and Play+.
 
@@ -85,8 +100,7 @@ cycle-based budgets.
 
 `make exception-probes-emulator-test` verifies the M7 writable vector table,
 PendSV request, and board-mapped interrupt priority API on both boards.
-These replace the composer's direct NVIC writes; the app still needs its
-remaining peripheral backends before it can link on M7.
+These replace the composer's direct NVIC writes; the full app now links on M7.
 
 ## Layout
 
