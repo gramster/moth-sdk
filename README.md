@@ -11,6 +11,12 @@ now records the distinct K66, original Play RT, and Play+ application origins
 and external RAM banks; see `libplay/include/hal_board.h`. RT and Play+ hardware
 backends, image packaging, and hardware verification remain in progress. The
 board profile does not make a K66 firmware image portable to an RT board.
+
+`make board-probes CROSS=/path/to/arm-none-eabi-` builds minimal Cortex-M7
+reset probes for both RT boards. With PlayEmu built in `../playemu`, run
+`make board-probes-emulator-test CROSS=/path/to/arm-none-eabi-` to verify that
+each image executes at its own application origin and writes the correct board
+marker to DTCM. These probes do not initialize Play peripherals or run Moth.
 Moth's integration and verification plan is in its `docs/PLAY_FAMILY_PORT.md`.
 
 ## Layout

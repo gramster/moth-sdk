@@ -240,3 +240,35 @@ clean:
         ui-fonts font-test midi-test encoder-test knob-test knob15-test touch-test \
         led-test ui-test custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test test clean \
         sim sim-test sim-golden sim-watch sim-upload-test sim-font-bind flash flash-dry flash-verify flash-permissions
+
+# Emulator-only Cortex-M7 startup probes. These do not use the K66 drivers.
+IMX_CROSS ?= $(CROSS)
+IMX_CC := $(IMX_CROSS)gcc
+IMX_OBJCOPY := $(IMX_CROSS)objcopy
+IMX_FLAGS := -mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard \
+             -Os -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+             -Ilibplay/include
+build/probe-rt.elf: libplay/boards/imx/startup.S libplay/boards/imx/probe.c \
+                    libplay/boards/imx/probe.ld libplay/src/hal_board.c
+	@mkdir -p build
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $< libplay/boards/imx/probe.c \
+		libplay/src/hal_board.c -lgcc -o $@
+build/probe-plus.elf: libplay/boards/imx/startup.S libplay/boards/imx/probe.c \
+                      libplay/boards/imx/probe.ld libplay/src/hal_board.c
+	@mkdir -p build
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $< libplay/boards/imx/probe.c \
+		libplay/src/hal_board.c -lgcc -o $@
+build/probe-%.bin: build/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+board-probes: build/probe-rt.bin build/probe-plus.bin
+.PHONY: board-probes
+
+PLAYEMU_QEMU ?= ../playemu/.qemu-src/build/qemu-system-arm
+board-probes-emulator-test: board-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU)
+.PHONY: board-probes-emulator-test

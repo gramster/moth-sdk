@@ -7,6 +7,9 @@
  * The Kinetis boot ROM takes the initial SP and the reset vector from
  * address 0x0; the 16 bytes at 0x400 are the FTFE flash configuration field.
  */
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+#error "K66 startup cannot be used for Play RT or Play+; select an i.MX backend"
+#endif
 #include <stdint.h>
 #include <string.h>
 #include "play_hal.h"

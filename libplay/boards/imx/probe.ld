@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MIT */
+/* APP_ORIGIN is set to 0x60020000 for Play RT or 0x60030000 for Play+. */
+ENTRY(Reset_Handler)
+MEMORY {
+    FLASH (rx) : ORIGIN = APP_ORIGIN, LENGTH = 0x100000
+    DTCM (rwx) : ORIGIN = 0x20000000, LENGTH = 0x58000
+}
+_stack_top = ORIGIN(DTCM) + LENGTH(DTCM);
+SECTIONS {
+    .isr_vector ORIGIN(FLASH) : ALIGN(1024) {
+        KEEP(*(.isr_vector))
+    } > FLASH
+    .text : ALIGN(4) {
+        *(.text*)
+        *(.rodata*)
+        . = ALIGN(4);
+    } > FLASH
+    _sidata = LOADADDR(.data);
+    .data : ALIGN(4) {
+        _sdata = .;
+        *(.data*)
+        . = ALIGN(4);
+        _edata = .;
+    } > DTCM AT > FLASH
+    .bss (NOLOAD) : ALIGN(4) {
+        _sbss = .;
+        *(.bss*)
+        *(COMMON)
+        . = ALIGN(4);
+        _ebss = .;
+    } > DTCM
+    ASSERT(_stack_top > _ebss, "DTCM overflow")
+}
