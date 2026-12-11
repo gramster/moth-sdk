@@ -6,6 +6,7 @@
 #include "hal_display_upload_check.h"
 #include "hal_eve_cmd.h"
 #include "hal_led_imx.h"
+#include "hal_timer.h"
 #include "hal_time_imx.h"
 #include "hal_ui.h"
 #include "play_hal.h"
@@ -90,7 +91,27 @@ int main(void)
     }
     hal_ui_rect(1, 2, 30, 40, 0xff0000u);
     hal_ui_end();
-    marker[4] = eve_cmdb_wait_idle(50000u) == 0 &&
-                hal_eve_bus_imx_status() == 0u ? 0x45564521u : 0x53u;
+    if (eve_cmdb_wait_idle(50000u) != 0 || hal_eve_bus_imx_status() != 0u) {
+        marker[4] = 0x53u;
+        for (;;) { }
+    }
+    if (hal_display_snapshot() != 0) {
+        marker[4] = 0x54u;
+        for (;;) { }
+    }
+    uint64_t deadline = hal_micros() + 100000u;
+    while (hal_display_snapshot_state() == HAL_DISPLAY_SNAP_BUSY &&
+           hal_micros() < deadline) { }
+    uint32_t pixels = 0u;
+    marker[7] = hal_display_snapshot_rotate();
+    if (hal_display_snapshot_state() != HAL_DISPLAY_SNAP_READY ||
+        marker[7] != 6u ||
+        hal_display_snapshot_read(0u, &pixels, sizeof pixels) != 0 ||
+        hal_display_snapshot_read(HAL_DISPLAY_SNAP_BYTES - 2u,
+                                  &pixels, sizeof pixels) != -1) {
+        marker[4] = 0x55u;
+        for (;;) { }
+    }
+    marker[4] = 0x45564521u;
     for (;;) { }
 }

@@ -21,6 +21,13 @@ volatile uint32_t hal_display_upload_retries;
 volatile uint32_t hal_display_upload_failures;
 volatile uint32_t hal_eve_busy;
 static int display_ready;
+static uint8_t snapshot_state;
+static uint8_t snapshot_rotate;
+
+_Static_assert(HAL_DISPLAY_SNAP_ADDR >= 0x000a4000u,
+               "snapshot must not overlap board fonts");
+_Static_assert(HAL_DISPLAY_SNAP_ADDR + HAL_DISPLAY_SNAP_BYTES <= 0x00100000u,
+               "snapshot must fit in EVE RAM_G");
 
 static uint32_t irq_lock(void)
 {
@@ -123,6 +130,7 @@ void hal_display_init(void)
 {
     if (display_ready) return;
     display_ready = bringup() == 0;
+    snapshot_state = HAL_DISPLAY_SNAP_IDLE;
 }
 
 int hal_display_check(void)
@@ -142,6 +150,7 @@ int hal_display_recover(void)
     if (hal_display_check()) return 0;
     eve_cmd_reset();
     display_ready = 0;
+    snapshot_state = HAL_DISPLAY_SNAP_IDLE;
     if (bringup() == 0) {
         display_ready = 1;
         hal_display_recoveries++;
@@ -208,6 +217,48 @@ int hal_eve_dump_read(uint32_t address, void *data, uint32_t len)
     hal_eve_bus_imx_cs_high();
     hal_eve_busy_leave();
     return previous == hal_spi2_timeouts && hal_eve_bus_imx_status() == 0u ? 0 : -1;
+}
+
+int hal_display_snapshot(void)
+{
+    if (!display_ready) return -1;
+    if (snapshot_state == HAL_DISPLAY_SNAP_BUSY || hal_eve_busy) return 1;
+    snapshot_rotate = (uint8_t)(hal_eve_read_reg(0x302058u) & 7u);
+    if (hal_eve_bus_imx_status() != 0u) return -1;
+    if (eve_cmdb_begin() != 0) return 1;
+    eve_cmdb_word(0xffffff1fu); /* CMD_SNAPSHOT */
+    eve_cmdb_word(HAL_DISPLAY_SNAP_ADDR);
+    if (eve_cmdb_end() != 0) {
+        snapshot_state = HAL_DISPLAY_SNAP_ERROR;
+        return -1;
+    }
+    snapshot_state = HAL_DISPLAY_SNAP_BUSY;
+    return 0;
+}
+
+int hal_display_snapshot_state(void)
+{
+    if (snapshot_state != HAL_DISPLAY_SNAP_BUSY || hal_eve_busy)
+        return snapshot_state;
+    int idle = eve_cmd_idle();
+    if (idle < 0) snapshot_state = HAL_DISPLAY_SNAP_ERROR;
+    else if (idle == 1) snapshot_state = HAL_DISPLAY_SNAP_READY;
+    return snapshot_state;
+}
+
+uint8_t hal_display_snapshot_rotate(void)
+{
+    return snapshot_rotate;
+}
+
+int hal_display_snapshot_read(uint32_t off, void *buf, uint32_t len)
+{
+    if (snapshot_state != HAL_DISPLAY_SNAP_READY || !buf ||
+        off > HAL_DISPLAY_SNAP_BYTES || len > HAL_DISPLAY_SNAP_BYTES - off)
+        return -1;
+    if (!len) return 0;
+    if (hal_eve_busy) return 1;
+    return hal_display_read_ramg(HAL_DISPLAY_SNAP_ADDR + off, buf, len);
 }
 
 int hal_display_crc_ramg_ex(uint32_t address, uint32_t len, uint32_t *crc)
