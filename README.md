@@ -49,8 +49,10 @@ The RT/Play+ FT81x bus now has an LPSPI3 backend under
 initialize the panel through `hal_display_init`, read EVE ID `0x7c` and PCLK
 through `hal_eve_read_reg`, verify RAM_G readback and CRC, and submit a
 display-list swap after the LED bus has configured their shared clock root.
-The display backend is emulator-tested; Moth's CMDB text/UI rendering and
-physical panel timing still need validation.
+The probe also sends text through the FT81x CMDB path and verifies a UI
+rectangle display list. The shared command writer uses the measured M7 core
+cycle rate for its timeouts. The full Moth app and physical panel timing
+still need validation.
 The command-list, RAM_G font-upload and video writers now use a shared
 board-selected EVE byte transport, and compile for K66, RT and Play+.
 

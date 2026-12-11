@@ -418,6 +418,9 @@ IMX_EVE_SRC := libplay/boards/imx/startup.S \
                libplay/boards/imx/hal_clock_imx.c \
                libplay/boards/imx/hal_eve_bus_imx.c \
                libplay/boards/imx/hal_display_imx.c \
+               libplay/boards/imx/hal_time_imx.c \
+               libplay/src/hal_eve_cmd.c \
+               libplay/src/hal_ui.c \
                libplay/boards/imx/hal_ws2812_imx.c \
                libplay/boards/imx/hal_led_frame_imx.c libplay/src/hal_board.c
 build/eve-probes/probe-rt.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld

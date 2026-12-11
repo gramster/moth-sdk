@@ -16,6 +16,10 @@
 #include "hal_debug.h"
 #include "hal_eve_cmd.h"
 #include "hal_eve_transport.h"
+#include "hal_cpu.h"
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+#include "hal_time_imx.h"
+#endif
 
 #define EVE_REG_ID         0x302000u
 #define EVE_REG_CMD_READ   0x3020F8u
@@ -29,8 +33,15 @@
 #define EVE_CMD_BEGIN_TIMEOUT_US  50000u
 #define EVE_CMD_SPACE_TIMEOUT_US  50000u
 
-#define DWT_CTRL   (*(volatile uint32_t *)0xE0001000u)
-#define DWT_CYCCNT (*(volatile uint32_t *)0xE0001004u)
+static uint32_t eve_cycles_per_us(void)
+{
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+    uint32_t measured = hal_time_imx_cycles_per_us();
+    return measured ? measured : 600u;
+#else
+    return 180u;
+#endif
+}
 
 static uint16_t cmd_off;         /* next RAM_CMD byte, 0 .. 0xFFF */
 static uint16_t cmd_published;   /* last REG_CMD_WRITE value */
@@ -58,7 +69,9 @@ static void cs_high(void) { hal_eve_transport_cs_high(); }
 
 static void delay_ms(int ms)
 {
-    for (volatile int i = 0; i < ms * 180000; i++) { }
+    uint32_t start = hal_cpu_cycles();
+    uint32_t duration = (uint32_t)ms * 1000u * eve_cycles_per_us();
+    while ((uint32_t)(hal_cpu_cycles() - start) < duration) { }
 }
 
 static void put8(uint8_t b) { (void)hal_eve_transport_xfer(b); }
@@ -192,7 +205,7 @@ static uint32_t cmd_free(void)
  * bounded DWT deadline, not a sleep loop. */
 static int cmd_wait_space(uint32_t need)
 {
-    uint32_t t0 = DWT_CYCCNT;
+    uint32_t t0 = hal_cpu_cycles();
 
     /* REG_CMD_READ is a register read: the RAM_CMD write frame must be
      * closed first.  put_byte() reopens it at cmd_off after the check. */
@@ -213,7 +226,7 @@ static int cmd_wait_space(uint32_t need)
         if (cmd_off != cmd_published)
             publish_write(cmd_off);
 
-        if ((uint32_t)(DWT_CYCCNT - t0) >= EVE_CMD_SPACE_TIMEOUT_US * 180u) {
+        if ((uint32_t)(hal_cpu_cycles() - t0) >= EVE_CMD_SPACE_TIMEOUT_US * eve_cycles_per_us()) {
             cmd_status.busy++;
             cmd_error = 1;
             cmd_status.error = 1;
@@ -241,9 +254,9 @@ int eve_cmd_begin(void)
 
     /* Bounded drain poll: no 100 ms sleep, and no coprocessor reset just
      * because the previous list is still running. */
-    uint32_t t0 = DWT_CYCCNT;
+    uint32_t t0 = hal_cpu_cycles();
     while ((rd & 0xFFFu) != (wr & 0xFFFu)) {
-        if ((uint32_t)(DWT_CYCCNT - t0) >= EVE_CMD_BEGIN_TIMEOUT_US * 180u) {
+        if ((uint32_t)(hal_cpu_cycles() - t0) >= EVE_CMD_BEGIN_TIMEOUT_US * eve_cycles_per_us()) {
             cmd_status.busy++;
             cmd_active = 0;
             cmd_error = 1;
@@ -275,7 +288,7 @@ int eve_cmd_begin(void)
         hal_eve_busy_leave();
         return -1;
     }
-    cmd_start_cycles = DWT_CYCCNT;
+    cmd_start_cycles = hal_cpu_cycles();
     cmd_spi_to0 = hal_spi2_timeouts;
     cmd_active = 1;
     cmd_error = 0;
@@ -394,7 +407,7 @@ int eve_cmd_end(void)
     close_frame();
 
     cmd_active = 0;
-    uint32_t us = (uint32_t)((DWT_CYCCNT - cmd_start_cycles) / 180u);
+    uint32_t us = (uint32_t)((hal_cpu_cycles() - cmd_start_cycles) / eve_cycles_per_us());
     cmd_status.active = 0;
     cmd_status.off = cmd_off;
     cmd_status.published = cmd_published;
@@ -509,7 +522,7 @@ int eve_cmdb_begin(void)
     cmdb_bytes = 0;
     cmdb_active = 1;
     cmdb_spi_to0 = hal_spi2_timeouts;
-    cmd_start_cycles = DWT_CYCCNT;
+    cmd_start_cycles = hal_cpu_cycles();
     cmd_status.error = 0;
     cmd_status.active = 1;
     return 0;
@@ -517,7 +530,7 @@ int eve_cmdb_begin(void)
 
 static int cmdb_ensure(uint32_t need)
 {
-    uint32_t t0 = DWT_CYCCNT;
+    uint32_t t0 = hal_cpu_cycles();
     for (;;) {
         if (cmdb_space >= need)
             return 0;
@@ -531,7 +544,7 @@ static int cmdb_ensure(uint32_t need)
             cmdb_space = s;
             return 0;
         }
-        if ((uint32_t)(DWT_CYCCNT - t0) >= EVE_CMD_SPACE_TIMEOUT_US * 180u) {
+        if ((uint32_t)(hal_cpu_cycles() - t0) >= EVE_CMD_SPACE_TIMEOUT_US * eve_cycles_per_us()) {
             cmd_status.busy++;
             cmd_status.error = 1;
             return -1;
@@ -614,7 +627,7 @@ int eve_cmdb_end(void)
         return -1;
     }
 
-    uint32_t us = (uint32_t)((DWT_CYCCNT - cmd_start_cycles) / 180u);
+    uint32_t us = (uint32_t)((hal_cpu_cycles() - cmd_start_cycles) / eve_cycles_per_us());
     cmd_status.last_bytes = cmdb_bytes;
     cmd_status.last_write_us = us;
     if (us > cmd_status.max_write_us)
@@ -632,7 +645,7 @@ int eve_cmdb_end(void)
 
 int eve_cmdb_wait_idle(uint32_t timeout_us)
 {
-    uint32_t t0 = DWT_CYCCNT;
+    uint32_t t0 = hal_cpu_cycles();
     for (;;) {
         uint16_t rd = read_cmd_read();
         uint16_t wr = read_cmd_write();
@@ -646,14 +659,14 @@ int eve_cmdb_wait_idle(uint32_t timeout_us)
                 hal_eve_cmd_dl_max = cmd_status.last_dl;
             return 0;
         }
-        if ((uint32_t)(DWT_CYCCNT - t0) >= timeout_us * 180u)
+        if ((uint32_t)(hal_cpu_cycles() - t0) >= timeout_us * eve_cycles_per_us())
             return -1;
     }
 }
 
 int eve_cmd_wait_idle(uint32_t timeout_us)
 {
-    uint32_t t0 = DWT_CYCCNT;
+    uint32_t t0 = hal_cpu_cycles();
     for (;;) {
         uint16_t rd = read_cmd_read();
         if (rd == 0xFFFu)
@@ -666,7 +679,7 @@ int eve_cmd_wait_idle(uint32_t timeout_us)
                 hal_eve_cmd_dl_max = cmd_status.last_dl;
             return 0;
         }
-        if ((uint32_t)(DWT_CYCCNT - t0) >= timeout_us * 180u)
+        if ((uint32_t)(hal_cpu_cycles() - t0) >= timeout_us * eve_cycles_per_us())
             return -1;
     }
 }

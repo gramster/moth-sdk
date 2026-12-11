@@ -17,13 +17,14 @@ def capture(qemu: Path, image: Path, machine: str, out_dir: Path) -> None:
     env = os.environ.copy()
     env["PLAY_EVE_SNAPSHOT"] = str(prefix)
     env["PLAY_EVE_SNAPSHOT_LATEST"] = "1"
-    cmd = [str(qemu), "-M", machine, "-display", "none", "-serial", "none",
+    cmd = [str(qemu), "-M", machine, "-d", "unimp", "-display", "none", "-serial", "none",
            "-monitor", "none", "-kernel", str(image)]
     with (out_dir / f"{machine}.stderr").open("w") as log:
         proc = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL,
                                 stderr=log)
         try:
             deadline = time.monotonic() + 4
+            last_display = None
             while time.monotonic() < deadline and proc.poll() is None:
                 if snapshot.exists():
                     data = snapshot.read_bytes()
@@ -33,10 +34,15 @@ def capture(qemu: Path, image: Path, machine: str, out_dir: Path) -> None:
                     if data[:8] != b"PEVE0001":
                         raise RuntimeError(f"{machine}: bad EVE snapshot header")
                     dl_size = struct.unpack_from("<I", data, 8)[0]
-                    words = struct.unpack_from("<III", data, 12 + 1024 * 1024)
-                    if dl_size != 12 or words != (0x02306090, 0x26000007, 0):
-                        raise RuntimeError(
-                            f"{machine}: display list {dl_size}, {words!r}")
+                    words = struct.unpack_from("<IIIIIIIII", data, 12 + 1024 * 1024)
+                    expected = (0x02112233, 0x26000007, 0x04ffffff,
+                                0x04ff0000, 0x1f000009, 0x40080020,
+                                0x40f00280, 0x21000000, 0)
+                    if dl_size != 36 or words != expected:
+                        # The RAM_CMD and text pages swap before this UI page.
+                        last_display = (dl_size, words)
+                        time.sleep(0.02)
+                        continue
                     print(f"{machine}: FT81x display-list swap captured")
                     return
                 time.sleep(0.05)
@@ -44,7 +50,8 @@ def capture(qemu: Path, image: Path, machine: str, out_dir: Path) -> None:
             if proc.poll() is None:
                 proc.terminate()
             proc.wait(timeout=2)
-    raise RuntimeError(f"{machine}: no EVE display swap captured")
+    raise RuntimeError(f"{machine}: expected UI display list not captured; "
+                       f"last display {last_display!r}")
 
 
 def main() -> None:

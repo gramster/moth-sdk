@@ -4,8 +4,13 @@
 #include "hal_clock_imx.h"
 #include "hal_eve_bus_imx.h"
 #include "hal_display_upload_check.h"
+#include "hal_eve_cmd.h"
 #include "hal_led_imx.h"
+#include "hal_time_imx.h"
+#include "hal_ui.h"
 #include "play_hal.h"
+
+volatile uint32_t hal_debug_sd[16];
 
 int main(void)
 {
@@ -23,6 +28,11 @@ int main(void)
     *pfd528 |= 0x800000u;
     if (hal_clock_imx_prepare_semc() != 0u) {
         marker[4] = 0x10u;
+        for (;;) { }
+    }
+    hal_time_imx_init();
+    if (hal_time_imx_calibrate_cycles_per_us() == 0u) {
+        marker[4] = 0x11u;
         for (;;) { }
     }
     hal_ws2812_init();
@@ -47,12 +57,33 @@ int main(void)
         marker[4] = 0x41u;
         for (;;) { }
     }
-    hal_eve_bus_imx_write(0x308000u, 0xffffff00u, 4u); /* CMD_DLSTART */
-    hal_eve_bus_imx_write(0x308004u, 0x02306090u, 4u); /* CLEAR_COLOR */
-    hal_eve_bus_imx_write(0x308008u, 0x26000007u, 4u); /* CLEAR */
-    hal_eve_bus_imx_write(0x30800cu, 0u, 4u);          /* DISPLAY */
-    hal_eve_bus_imx_write(0x308010u, 0xffffff01u, 4u); /* CMD_SWAP */
-    hal_eve_bus_imx_write(0x3020fcu, 20u, 4u);         /* REG_CMD_WRITE */
-    marker[4] = hal_eve_bus_imx_status() == 0u ? 0x45564521u : 0x50u;
+    if (eve_cmd_begin() != 0) {
+        marker[4] = 0x42u;
+        for (;;) { }
+    }
+    eve_cmd_word(0xffffff00u); /* CMD_DLSTART */
+    eve_cmd_word(0x02306090u); /* CLEAR_COLOR */
+    eve_cmd_word(0x26000007u); /* CLEAR */
+    eve_cmd_word(0u);          /* DISPLAY */
+    eve_cmd_word(0xffffff01u); /* CMD_SWAP */
+    if (eve_cmd_end() != 0 || eve_cmd_wait_idle(50000u) != 0) {
+        marker[4] = 0x50u;
+        for (;;) { }
+    }
+    const char *lines[] = { "Moth display" };
+    hal_display_lines(lines, 1);
+    if (eve_cmdb_wait_idle(50000u) != 0) {
+        marker[4] = 0x51u;
+        for (;;) { }
+    }
+    hal_ui_begin(0x112233u);
+    if (!hal_ui_dl_active()) {
+        marker[4] = 0x52u;
+        for (;;) { }
+    }
+    hal_ui_rect(1, 2, 30, 40, 0xff0000u);
+    hal_ui_end();
+    marker[4] = eve_cmdb_wait_idle(50000u) == 0 &&
+                hal_eve_bus_imx_status() == 0u ? 0x45564521u : 0x53u;
     for (;;) { }
 }
