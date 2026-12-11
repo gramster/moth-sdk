@@ -71,8 +71,12 @@ without depending on Moth. The caller supplies the I2C bus, codec address,
 delay callback and optional board control pin callback; the driver verifies
 the chip ID and leaves both analog outputs muted until explicitly enabled.
 `make sgtl5000-test codec-probes-emulator-test` checks its safety behavior on
-the host and register setup on both M7 emulator boards. SAI clocks and DMA
-streaming are separate platform backends still in development.
+the host and register setup on both M7 emulator boards. The SDK also provides
+an application-neutral SAI1 stereo DMA ring and a `play_hal.h` audio callback
+adapter for RT and Play+. `make sai-probes-emulator-test` checks half/major
+interrupts; `make audio-probes-emulator-test` checks the codec, output mute,
+gain ramp and application callback together in PlayEmu QEMU. These probes do
+not measure physical SAI clocks, output wiring or audible fidelity.
 
 `hal_cpu_cycles_per_us()` provides a common core timing contract after HAL
 initialization: K66 uses its established 180 MHz setting, while RT and Play+

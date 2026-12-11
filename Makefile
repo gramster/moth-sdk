@@ -523,6 +523,64 @@ codec-probes-emulator-test: codec-probes
 		--images build/codec-probes --extra 1129268293
 .PHONY: codec-probes-emulator-test
 
+# Public audio callback from codec setup through SAI DMA.
+IMX_AUDIO_SRC := libplay/boards/imx/startup.S \
+                 libplay/boards/imx/audio_probe.c \
+                 libplay/boards/imx/hal_audio_imx.c \
+                 libplay/boards/imx/hal_sai_imx.c \
+                 libplay/boards/imx/hal_i2c_imx.c \
+                 libplay/boards/imx/hal_time_imx.c \
+                 libplay/boards/imx/hal_cpu_imx.c \
+                 libplay/boards/imx/hal_exception_imx.c \
+                 libplay/src/hal_sgtl5000.c \
+                 libplay/src/audio_out_core.c \
+                 libplay/src/hal_board.c
+build/audio-probes/probe-rt.elf: $(IMX_AUDIO_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_AUDIO_SRC) -lm -lc -lgcc -o $@
+build/audio-probes/probe-plus.elf: $(IMX_AUDIO_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_AUDIO_SRC) -lm -lc -lgcc -o $@
+build/audio-probes/probe-%.bin: build/audio-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+audio-probes: build/audio-probes/probe-rt.bin build/audio-probes/probe-plus.bin
+.PHONY: audio-probes
+audio-probes-emulator-test: audio-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/audio-probes --extra 1096107041
+.PHONY: audio-probes-emulator-test
+
+# SAI DMA ring and IRQ handling without the high-level audio adapter.
+IMX_SAI_SRC := libplay/boards/imx/startup.S \
+               libplay/boards/imx/sai_probe.c \
+               libplay/boards/imx/hal_sai_imx.c \
+               libplay/boards/imx/hal_exception_imx.c \
+               libplay/src/hal_board.c
+build/sai-probes/probe-rt.elf: $(IMX_SAI_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_SAI_SRC) -lgcc -o $@
+build/sai-probes/probe-plus.elf: $(IMX_SAI_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_SAI_SRC) -lgcc -o $@
+build/sai-probes/probe-%.bin: build/sai-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+sai-probes: build/sai-probes/probe-rt.bin build/sai-probes/probe-plus.bin
+.PHONY: sai-probes
+sai-probes-emulator-test: sai-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/sai-probes --extra 1396787489
+.PHONY: sai-probes-emulator-test
+
 # USDHC1 single-block read/write and card sync through the public SD API.
 IMX_SD_SRC := libplay/boards/imx/startup.S \
               libplay/boards/imx/sd_probe.c \

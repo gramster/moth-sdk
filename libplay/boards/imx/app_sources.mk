@@ -27,6 +27,7 @@ LP_IMX_COMMON_SRC := \
 LP_IMX_BOARD_SRC := \
     libplay/boards/imx/board_memory_imx.c \
     libplay/boards/imx/hal_clock_imx.c \
+    libplay/boards/imx/hal_audio_imx.c \
     libplay/boards/imx/hal_cpu_imx.c \
     libplay/boards/imx/hal_display_imx.c \
     libplay/boards/imx/hal_encoder_imx.c \
@@ -38,6 +39,7 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_keypad_imx.c \
     libplay/boards/imx/hal_led_frame_imx.c \
     libplay/boards/imx/hal_midi_uart_imx.c \
+    libplay/boards/imx/hal_sai_imx.c \
     libplay/boards/imx/hal_sd_imx.c \
     libplay/boards/imx/hal_semc_imx.c \
     libplay/boards/imx/hal_systick_imx.c \

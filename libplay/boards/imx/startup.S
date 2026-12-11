@@ -26,6 +26,12 @@ Reset_Handler:
     ldr r0, =0xe000ed08
     ldr r1, =board_vectors
     str r1, [r0]
+    /* Mirror production startup: hard-float SDK probes may use CP10/CP11. */
+    ldr r0, =0xe000ed88
+    ldr r1, [r0]
+    ldr r2, =0x00f00000
+    orrs r1, r2
+    str r1, [r0]
     dsb
     isb
     ldr r0, =_sidata
