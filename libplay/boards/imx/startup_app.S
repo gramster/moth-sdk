@@ -52,6 +52,11 @@ Reset_Handler:
     dsb
     isb
 
+    /* Polyend's RT reset entry disables the inherited WDOG1, WDOG2 and
+     * RTWDOG before initializing data. Do the same before SEMC bring-up;
+     * the bootloader may jump here without a full chip reset. */
+    bl disable_inherited_watchdogs
+
     ldr r0, =_sidata
     ldr r1, =_sdata
     ldr r2, =_edata
@@ -84,6 +89,52 @@ Reset_Handler:
     bl main
 1:  b 1b
 .size Reset_Handler, .-Reset_Handler
+
+.type disable_inherited_watchdogs,%function
+.thumb_func
+disable_inherited_watchdogs:
+    /* WDOG1/2 WMCR.PDE (bit 0) and WCR.WDE (bit 2). */
+    ldr r0, =0x400b8000
+    ldrh r1, [r0, #8]
+    bic r1, r1, #1
+    strh r1, [r0, #8]
+    ldrh r1, [r0]
+    bic r1, r1, #4
+    strh r1, [r0]
+    ldr r0, =0x400d0000
+    ldrh r1, [r0, #8]
+    bic r1, r1, #1
+    strh r1, [r0, #8]
+    ldrh r1, [r0]
+    bic r1, r1, #4
+    strh r1, [r0]
+
+    /* RTWDOG CMD32EN selects a 32-bit or two-word unlock sequence. */
+    ldr r0, =0x400bc000
+    ldr r1, [r0]
+    tst r1, #0x2000
+    beq 1f
+    ldr r2, =0xd928c520
+    str r2, [r0, #4]
+    b 2f
+1:  ldr r2, =0xc520
+    str r2, [r0, #4]
+    ldr r2, =0xd928
+    str r2, [r0, #4]
+2:  ldr r2, =0xffff
+    str r2, [r0, #8]
+    ldr r1, [r0]
+    bic r1, r1, #0x80
+    orr r1, r1, #0x20
+    str r1, [r0]
+
+    /* The bootloader may have left SysTick counting. */
+    ldr r0, =0xe000e010
+    ldr r1, [r0]
+    bic r1, r1, #1
+    str r1, [r0]
+    bx lr
+.size disable_inherited_watchdogs, .-disable_inherited_watchdogs
 
 .type copy_words,%function
 .thumb_func
