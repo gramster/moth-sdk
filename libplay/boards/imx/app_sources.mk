@@ -1,6 +1,6 @@
 # Portable libplay services and RT1062 board backends suitable for application
 # links. Applications supply their own source files, linker layout and policy.
-# SAI audio DMA, USB and button hardware backends are still being ported.
+# Button hardware backend is still being ported.
 LP_IMX_COMMON_SRC := \
     libplay/src/audio_out_core.c \
     libplay/src/encoder_core.c \
@@ -44,6 +44,7 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_semc_imx.c \
     libplay/boards/imx/hal_systick_imx.c \
     libplay/boards/imx/hal_time_imx.c \
+    libplay/boards/imx/hal_usb_imx.c \
     libplay/boards/imx/hal_ws2812_imx.c
 
 LP_IMX_SRC := $(LP_IMX_COMMON_SRC) $(LP_IMX_BOARD_SRC)

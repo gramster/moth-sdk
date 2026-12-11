@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MIT */
-/* hal_usb_midi.h -- USB-MIDI class side of libplay/src/hal_usb.c.
+/* hal_usb_midi.h -- USB-MIDI class API.
  *
  * This API is compiled only when the image defines HAL_USB_MIDI=1.  The
- * vendor debug interface (interface 0, EP1 IN / EP2 OUT) stays present in
- * both builds; the composite adds interface 1 (AudioControl) and interface 2
- * (MIDIStreaming) with EP3 OUT / EP4 IN, 64-byte bulk.
+ * K66 exposes a vendor debug interface plus MIDIStreaming. The RT boards
+ * expose a MIDI-only USB1 device with bulk EP1 OUT / EP1 IN. Applications
+ * use the same message API on each board.
  *
  * SysEx: a message returned by hal_usb_midi_poll_msg() points into the
  * driver's RX queue.  Consume it before the next poll.
@@ -34,8 +34,7 @@ uint32_t hal_usb_midi_last_clock_us(void);         /* RX time of the last F8 */
 int  hal_usb_midi_send_msg(const midi_msg_t *m);   /* 0, or -1 if TX is full */
 int  hal_usb_midi_poll_msg(midi_msg_t *out);       /* 1 if a message was read */
 void hal_usb_midi_get_stats(hal_usb_midi_stats_t *s);
-/* Diagnostics: ENDPT3, the two EP3 RX BDT descriptors, OUT tokens done on
- * EP2 and EP3, and SET_INTERFACE requests seen. */
+/* Diagnostic words are backend-specific; do not parse them in applications. */
 void hal_usb_midi_debug(uint32_t out[6]);
 void hal_usb_midi_debug2(uint32_t out[8]);   /* EP3 buffer state (BUG_HUNT 42) */
 /* Host command inject (EP0 vendor request 0x4E, see hal_debug.h): pops one
