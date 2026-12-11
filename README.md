@@ -149,7 +149,9 @@ These replace the composer's direct NVIC writes; the full app now links on M7.
 ## Requirements
 
 - **Firmware:** the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) for `arm-none-eabi` (tested with 14.2) on `PATH`, or pass its prefix: `make CROSS=/path/to/bin/arm-none-eabi- ...`.
-- **Host tests:** `gcc`, GNU `make`, Python 3.8+, `mkfs.fat` (dosfstools), `mkfs.exfat` (exfatprogs) and `sgdisk` (gdisk).
+- **Host tests:** `gcc`, GNU `make` and Python 3.8+. The core FAT32 tests make
+  their own images; the card-layout tests additionally need `mkfs.fat`
+  (dosfstools), `mkfs.exfat` (exfatprogs) and `sgdisk` (gdisk).
 - **Simulator:** x86-64 Linux with the X11 and ALSA development headers (Debian/Ubuntu: `libx11-dev libasound2-dev`).
 - **Python packages:** `pip install -r requirements.txt` (pyusb for talking to the device, Pillow for the font tools and simulator tests).
 
