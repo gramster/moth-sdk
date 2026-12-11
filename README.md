@@ -12,6 +12,13 @@ and external RAM banks; see `libplay/include/hal_board.h`. RT and Play+ hardware
 backends, image packaging, and hardware verification remain in progress. The
 board profile does not make a K66 firmware image portable to an RT board.
 
+Applications can use `hal_fw_update.h` for board-selected firmware staging and
+installation. The application supplies SD file discovery, a staging buffer and
+progress UI; the SDK validates the image and performs the board flash operation.
+`hal_fw_update_available()` currently reports support only on K66 Play. RT and
+Play+ reject installation until their bootloader and recovery contracts are
+validated. The API keeps K66 image details out of application code.
+
 `make board-probes CROSS=/path/to/arm-none-eabi-` builds minimal Cortex-M7
 reset probes for both RT boards. With PlayEmu built in `../playemu`, run
 `make board-probes-emulator-test CROSS=/path/to/arm-none-eabi-` to verify that
