@@ -56,6 +56,13 @@ class M7ImageTests(unittest.TestCase):
                      (0x60020009).to_bytes(4, "little"), 0x60020009)
         with self.assertRaisesRegex(ValueError, "unsafe K66 flash configuration"):
             image.k66_companion(bad)
+        bad_rt = stream(0, bytes(unsafe_k66[:0x40c]) +
+                        b"\xde\xf9" + bytes(unsafe_k66[0x40e:])) + \
+                 stream(0x60020000,
+                        (0x20060004).to_bytes(4, "little") +
+                        (0x60020009).to_bytes(4, "little"), 0x60020009)
+        with self.assertRaisesRegex(ValueError, "invalid RT vectors"):
+            image.k66_companion(bad_rt)
         wrong_rt = stock_fixture().replace(b":02000004600298", b":02000004600397")
         with self.assertRaises(ValueError):
             image.k66_companion(wrong_rt)

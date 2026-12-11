@@ -92,11 +92,14 @@ def k66_companion(stock: bytes) -> bytes:
     if min(rt) != BOARDS["rt"][0] or max(rt) >= 0x60200000 or \
             len(rt) != max(rt) - min(rt) + 1 or len(rt_starts) != 1:
         raise ValueError("stock Play PPF has an invalid RT stream")
+    rt_stack = int.from_bytes(bytes(rt[BOARDS["rt"][0] + i] for i in range(4)),
+                              "little")
     rt_reset = int.from_bytes(bytes(rt[BOARDS["rt"][0] + i] for i in range(4, 8)),
                               "little")
-    if rt_starts[0] != rt_reset or not rt_reset & 1 or \
+    if not 0x20000000 < rt_stack <= 0x20080000 or rt_stack & 7 or \
+            rt_starts[0] != rt_reset or not rt_reset & 1 or \
             not BOARDS["rt"][0] <= (rt_reset & ~1) <= max(rt):
-        raise ValueError("stock Play PPF has invalid RT start address")
+        raise ValueError("stock Play PPF has invalid RT vectors")
     return streams[0]
 
 
