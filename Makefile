@@ -411,3 +411,29 @@ led-probes-emulator-test: led-probes
 	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
 	$(PYTHON) tools/check_led_probes.py --qemu $(PLAYEMU_QEMU)
 .PHONY: led-probes-emulator-test
+
+# FT81x ID and display-list swap over the shared M7 LPSPI clock root.
+IMX_EVE_SRC := libplay/boards/imx/startup.S \
+               libplay/boards/imx/eve_probe.c \
+               libplay/boards/imx/hal_clock_imx.c \
+               libplay/boards/imx/hal_eve_bus_imx.c \
+               libplay/boards/imx/hal_ws2812_imx.c \
+               libplay/boards/imx/hal_led_frame_imx.c libplay/src/hal_board.c
+build/eve-probes/probe-rt.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_EVE_SRC) -lgcc -o $@
+build/eve-probes/probe-plus.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_EVE_SRC) -lgcc -o $@
+build/eve-probes/probe-%.bin: build/eve-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
+eve-probes: build/eve-probes/probe-rt.bin build/eve-probes/probe-plus.bin
+.PHONY: eve-probes
+eve-probes-emulator-test: eve-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_eve_probes.py --qemu $(PLAYEMU_QEMU)
+.PHONY: eve-probes-emulator-test

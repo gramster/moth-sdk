@@ -44,6 +44,12 @@ successive DMA transfers, and the captured frame on both emulator models.
 This is a probe result, not a Moth app link or a hardware waveform/color
 test. Physical channel order and pad wiring remain unverified.
 
+The RT/Play+ FT81x bus now has an LPSPI3 backend under
+`libplay/boards/imx/`. `make eve-probes-emulator-test` confirms both boards
+read EVE ID `0x7c` and submit a command-list display swap after the LED bus
+has configured their shared clock root. The full panel and Moth UI APIs are
+still being moved onto this transport.
+
 ## Layout
 
 - `libplay/`: the hardware abstraction library: `include/` (start with `play_hal.h`), `src/` (drivers, startup code), linker scripts and `app.mk` (build rules for apps).
