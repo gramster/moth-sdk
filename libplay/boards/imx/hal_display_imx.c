@@ -82,8 +82,10 @@ static int bringup(void)
     hal_eve_id = id;
     if ((id & 0xffu) != 0x7cu || hal_eve_bus_imx_status() != 0u)
         return -1;
-    for (unsigned i = 0; i < 1000; i++)
+    unsigned reset_polls = 0u;
+    for (; reset_polls < 1000; reset_polls++)
         if ((hal_eve_read_reg(0x302020u) & 1u) == 0u) break;
+    if (reset_polls == 1000u) return -1;
 
     hal_eve_bus_imx_write(0x302070u, 0u, 1u); /* PCLK off during setup */
     hal_eve_bus_imx_write(0x3020d4u, 0u, 1u);
@@ -106,7 +108,10 @@ static int bringup(void)
     hal_eve_bus_imx_write(0x302054u, 2u, 1u);
     hal_eve_bus_imx_write(0x302070u, 9u, 1u);
     hal_eve_bus_imx_write(0x3020d0u, 9000u, 2u);
-    hal_eve_bus_imx_write(0x3020d4u, 128u, 1u);
+    for (uint32_t duty = 0; duty <= 128u; duty++) {
+        hal_eve_bus_imx_write(0x3020d4u, duty, 1u);
+        for (volatile unsigned delay = 0; delay < 2000u; delay++) { }
+    }
     hal_debug_video[0] = hal_eve_read_reg(0x302070u);
     hal_debug_video[1] = hal_eve_read_reg(0x30205cu);
     hal_debug_video[2] = hal_eve_read_reg(0x302064u);
@@ -203,13 +208,14 @@ static void text_line(int x, int y, const char *text)
     eve_cmdb_str(text);
 }
 
-static void page_begin(uint32_t rgb)
+static int page_begin(uint32_t rgb)
 {
-    (void)eve_cmdb_begin();
+    if (eve_cmdb_begin() != 0) return -1;
     eve_cmdb_word(0xffffff00u);
     eve_cmdb_word(0x02000000u | (rgb & 0xffffffu));
     eve_cmdb_word(0x26000007u);
     eve_cmdb_word(0x04ffffffu);
+    return 0;
 }
 
 static void page_end(void)
@@ -224,8 +230,8 @@ void hal_display_lines_bg(const char *lines[], int n, uint32_t rgb)
     if (!lines || n <= 0) return;
     if (n > 10) n = 10;
     if (!display_ready) hal_display_init();
-    if (!display_ready) return;
-    page_begin(rgb);
+    if (!display_ready || (!hal_display_check() && hal_display_recover() != 0)) return;
+    if (page_begin(rgb) != 0) return;
     for (int i = 0; i < n; i++) text_line(8, 6 + i * 26, lines[i]);
     page_end();
 }
