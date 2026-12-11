@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Emulator probe for the RT/Play+ reference clock and DWT calibration. */
 #include "hal_board.h"
+#include "hal_cpu.h"
 #include "hal_time_imx.h"
 #include "hal_timer.h"
 #include "play_hal.h"
@@ -31,6 +32,7 @@ int main(void)
                 after >= before + 10000u &&
                 millis >= 10u &&
                 hal_time_imx_cycles_per_us() == rate &&
+                hal_cpu_cycles_per_us() == rate &&
                 reset_cycles < 60000u ? 600u : 0u;
     for (;;) { }
 }
