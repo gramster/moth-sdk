@@ -27,6 +27,7 @@ LP_IMX_COMMON_SRC := \
 LP_IMX_BOARD_SRC := \
     libplay/boards/imx/board_memory_imx.c \
     libplay/boards/imx/hal_clock_imx.c \
+    libplay/boards/imx/hal_cpu_imx.c \
     libplay/boards/imx/hal_display_imx.c \
     libplay/boards/imx/hal_encoder_imx.c \
     libplay/boards/imx/hal_eve_bus_imx.c \

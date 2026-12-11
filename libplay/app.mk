@@ -34,6 +34,7 @@ LP_LD_APP   := -T$(LP)/libplay/app.ld      # adds .ramfunc windows and SDRAM .bs
 
 # All drivers (libplay.a), in link order.
 LP_SRC := libplay/src/startup.c libplay/src/hal_board.c libplay/src/hal_clock.c \
+          libplay/src/hal_cpu_k66.c \
           libplay/src/hal_debug_state.c \
           libplay/src/hal_lmem.c libplay/src/hal_irq_priority.c \
           libplay/src/hal_flash_k66.c \

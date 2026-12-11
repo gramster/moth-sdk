@@ -8,12 +8,16 @@ extern uint32_t g_sim_dwt;
 extern uint32_t g_sim_fpccr;
 static inline void hal_cpu_cycle_counter_start(void) { g_sim_dwt = 1u; }
 static inline uint32_t hal_cpu_cycles(void) { return g_sim_dwt; }
+static inline uint32_t hal_cpu_cycles_per_us(void) { return 180u; }
 static inline void hal_cpu_fp_lazy_enable(void)
 {
     g_sim_fpccr |= (1u << 31) | (1u << 30);
 }
 static inline void hal_cpu_fp_default_mode(void) { }
 #else
+/* Valid after the platform HAL has initialized its clock and timebase.
+ * Returns zero if an M7 clock measurement has not completed. */
+uint32_t hal_cpu_cycles_per_us(void);
 static inline volatile uint32_t *hal_cpu_reg(uint32_t address)
 {
     return (volatile uint32_t *)(uintptr_t)address;
