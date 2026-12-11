@@ -22,7 +22,7 @@ root Makefile and Moth's `docs/PLAY_FAMILY_PORT.md` for test scope.
 
 | Area | Calls | Status |
 | --- | --- | --- |
-| SD write scheduling | `hal_sd_write_multi_{start,step,abort}`, `hal_sd_write_block_{start,step,abort}` | K66 only. M7 provides synchronous `hal_sd_write_block()` and `hal_sd_sync()`; the FAT32 save path works in QEMU. Do not assume bounded write latency on M7. |
+| SD multi-block write scheduling | `hal_sd_write_multi_{start,step,abort}` | K66 only. M7 now has a resumable single-block CMD24 path in addition to synchronous writes; CMD25 sessions and ACMD23 pre-erase are not yet implemented. |
 | IRQ diagnostics | `hal_irq_cost_{add,get,reset}`, `hal_systick_cost()`, `_reset()` | K66 only. M7 audio exposes callback and ISR cycle counters separately. |
 | K66 startup/fault diagnostics | `hal_boot_{stage,heartbeat,fault}`, `hal_panic()`, `hal_clock_{init,app_init}()`, `hal_sdram_init()` | K66 only. M7 startup owns its clock and SEMC sequence; applications call `hal_init()`. |
 | K66 USB helpers | `hal_usb_midi_send()`, `hal_usb_set_midi_sink()` | Use `midi_port.h` for the portable parsed USB MIDI path. M7 USB controller APIs differ internally. |

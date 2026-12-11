@@ -3,6 +3,7 @@
 #include "hal_board.h"
 #include "hal_clock_imx.h"
 #include "hal_time_imx.h"
+#include "hal_timer.h"
 #include "play_hal.h"
 
 static uint8_t block[512];
@@ -57,6 +58,53 @@ int main(void)
         }
     if (hal_sd_sync() != 0 || hal_sd_writes != 1u || hal_sd_reads != 2u) {
         marker[4] = 0x80u;
+        for (;;) { }
+    }
+    for (unsigned i = 0; i < sizeof block; i++) block[i] = (uint8_t)(i ^ 0x93u);
+    hal_sd_block_t write;
+    if (hal_sd_write_block_start(&write, 100001u, block, 500u) != 0) {
+        marker[4] = 0x90u;
+        for (;;) { }
+    }
+    if (hal_sd_sync() != -1 || hal_sd_read_block(0u, block) != -1) {
+        marker[4] = 0x94u;
+        for (;;) { }
+    }
+    uint64_t deadline = hal_micros() + 1000000u;
+    int result;
+    uint32_t yields = 0u;
+    do {
+        result = hal_sd_write_block_step(&write, 100u);
+        if (result == 1) yields++;
+    } while (result == 1 && hal_micros() < deadline);
+    if (result != 0 || write.active || hal_sd_writes != 2u || !yields) {
+        marker[4] = 0x91u;
+        marker[5] = hal_sd_last_fail.code;
+        marker[6] = hal_sd_last_fail.irqstat;
+        marker[8] = write.words;
+        for (;;) { }
+    }
+    for (unsigned i = 0; i < sizeof block; i++) block[i] = 0u;
+    if (hal_sd_read_block(100001u, block) != 0 || hal_sd_sync() != 0) {
+        marker[4] = 0x92u;
+        for (;;) { }
+    }
+    for (unsigned i = 0; i < sizeof block; i++)
+        if (block[i] != (uint8_t)(i ^ 0x93u)) {
+            marker[4] = 0x93u;
+            for (;;) { }
+        }
+    if (hal_sd_write_block_start(&write, 100002u, block, 500u) != 0) {
+        marker[4] = 0x95u;
+        for (;;) { }
+    }
+    hal_sd_write_block_abort(&write);
+    if (write.active || hal_sd_ready() || hal_sd_init() != 0 ||
+        hal_sd_read_block(0u, block) != 0 ||
+        block[510] != 0x55u || block[511] != 0xaau) {
+        marker[4] = 0x96u;
+        marker[5] = hal_sd_last_fail.code;
+        marker[6] = hal_sd_last_fail.irqstat;
         for (;;) { }
     }
     marker[4] = 0x53442121u; /* SD!! */

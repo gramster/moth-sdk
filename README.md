@@ -104,9 +104,10 @@ it every 50 ms, reports press and release edges, and identifies it as
 remain unknown; applications can decide how to use the event.
 
 `make sd-probes-emulator-test` checks RT/Play+ USDHC1 card initialization,
-single-block read/write/readback, fast clock selection, and CMD13 sync on
-disposable emulator cards. M7 bulk reads currently use repeated CMD17;
-resumable write APIs and physical card timing remain to be implemented.
+single-block read/write/readback, a resumable CMD24 write that yields across
+calls, fast clock selection, and CMD13 sync on disposable emulator cards. M7
+bulk reads currently use repeated CMD17; resumable multi-block CMD25 writes
+and physical card timing remain to be implemented.
 
 Applications can use `hal_sgtl5000.h` to configure the Play-family codec
 without depending on Moth. The caller supplies the I2C bus, codec address,

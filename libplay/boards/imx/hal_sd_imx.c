@@ -46,6 +46,7 @@ volatile uint32_t hal_sd_init_sub, hal_sd_init_rc;
 static uint32_t card_rca, high_capacity, card_ready;
 static uint64_t sector_count;
 static uint32_t sd_clock_hz = 140625u;
+static hal_sd_block_t *active_write;
 
 static volatile uint32_t *reg(uint32_t address)
 {
@@ -132,6 +133,7 @@ int hal_sd_set_clock(int fast)
 int hal_sd_init(void)
 {
     card_ready = 0u;
+    active_write = 0;
     hal_sd_init_rc = 0u;
     *reg(CCM + 0x70u) |= 3u << 26; /* GPIO3 gate */
     *reg(0x401f81dcu) = 5u; /* SD_B1_02 card detect, active low */
@@ -209,7 +211,7 @@ static int block_address(uint32_t block, uint32_t *address)
 static int transfer(uint32_t block, void *data, int write)
 {
     uint32_t address;
-    if (!data || block_address(block, &address) != 0) return -1;
+    if (active_write || !data || block_address(block, &address) != 0) return -1;
     if (wait_bits(USDHC + 0x24u, PRS_CIHB | PRS_CDIHB, 0, 100000u) != 0)
         return -1;
     *reg(USDHC + 0x30u) = 0xffffffffu;
@@ -283,6 +285,92 @@ int hal_sd_write_block(uint32_t block, const void *src)
 {
     return transfer(block, (void *)src, 1);
 }
+
+/* Keep the command phase separate from FIFO feeding so callers can bound the
+ * time spent waiting for card programming between successive step calls. */
+int hal_sd_write_block_start(hal_sd_block_t *b, uint32_t block,
+                             const void *src, uint32_t budget_us)
+{
+    uint32_t address;
+    if (!b || !src || active_write || block_address(block, &address) != 0)
+        return -1;
+    if (!budget_us) budget_us = 1u;
+    uint32_t start = (uint32_t)hal_micros();
+    while (*reg(USDHC + 0x24u) & (PRS_CIHB | PRS_CDIHB)) {
+        if ((uint32_t)hal_micros() - start >= budget_us) return 1;
+    }
+    *reg(USDHC + 0x30u) = 0xffffffffu;
+    *reg(USDHC + 0x04u) = (1u << 16) | 512u;
+    *reg(USDHC + 0x44u) = (*reg(USDHC + 0x44u) & ~0xffu) | 16u;
+    if (command(24u, address, 1u, XF_DPSEL) == 0xffffffffu) return -1;
+    b->block = block;
+    b->words = 0u;
+    b->src = (const uint32_t *)src;
+    b->started_us = (uint32_t)hal_micros();
+    b->state = 1u;
+    b->active = 1u;
+    active_write = b;
+    return 0;
+}
+
+static int block_write_fail(hal_sd_block_t *b, uint32_t code)
+{
+    hal_sd_last_fail.irqstat = *reg(USDHC + 0x30u);
+    hal_sd_last_fail.prsstat = *reg(USDHC + 0x24u);
+    hal_sd_last_fail.block = b->block;
+    hal_sd_last_fail.code = code;
+    b->active = 0u;
+    active_write = 0;
+    card_ready = 0u;
+    *reg(USDHC + 0x2cu) |= 1u << 26; /* reset DAT line */
+    return -1;
+}
+
+int hal_sd_write_block_step(hal_sd_block_t *b, uint32_t budget_us)
+{
+    if (!b || !b->active) return 0;
+    if (active_write != b) return -1;
+    if (!budget_us) budget_us = 1u;
+    uint32_t start = (uint32_t)hal_micros();
+    for (;;) {
+        uint32_t status = *reg(USDHC + 0x30u);
+        if (status & (IRQ_CMD_ERR | IRQ_DATA_ERR))
+            return block_write_fail(b, status);
+        if ((uint32_t)hal_micros() - b->started_us >= 500000u)
+            return block_write_fail(b, 0xdead0018u);
+        if ((uint32_t)hal_micros() - start >= budget_us) return 1;
+        if (b->state == 1u) {
+            if (!(status & IRQ_BWR) &&
+                !(*reg(USDHC + 0x24u) & PRS_BWEN)) continue;
+            const uint8_t *src = (const uint8_t *)b->src;
+            for (unsigned word = 0u; word < 16u; word++) {
+                uint32_t off = b->words * 4u;
+                *reg(USDHC + 0x20u) = (uint32_t)src[off] |
+                    ((uint32_t)src[off + 1u] << 8) |
+                    ((uint32_t)src[off + 2u] << 16) |
+                    ((uint32_t)src[off + 3u] << 24);
+                b->words++;
+            }
+            *reg(USDHC + 0x30u) = IRQ_BWR;
+            if (b->words == 128u) b->state = 2u;
+        } else if (b->state == 2u) {
+            if (!(status & IRQ_TC) || (*reg(USDHC + 0x24u) & PRS_CDIHB))
+                continue;
+            *reg(USDHC + 0x30u) = IRQ_TC;
+            b->active = 0u;
+            b->state = 3u;
+            active_write = 0;
+            hal_sd_writes++;
+            return 0;
+        }
+    }
+}
+
+void hal_sd_write_block_abort(hal_sd_block_t *b)
+{
+    if (!b || !b->active || active_write != b) return;
+    (void)block_write_fail(b, 0xdead0012u);
+}
 int hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count)
 {
     if (!dst || !count || count > UINT32_MAX - block ||
@@ -294,7 +382,7 @@ int hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count)
 
 int hal_sd_sync(void)
 {
-    if (!hal_sd_ready()) return -1;
+    if (active_write || !hal_sd_ready()) return -1;
     uint32_t start = (uint32_t)hal_micros();
     do {
         uint32_t response = command(13u, card_rca << 16, 1u, 0u);
