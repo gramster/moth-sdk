@@ -1,0 +1,326 @@
+/* SPDX-License-Identifier: MIT */
+/* Play RT/Play+ USDHC1 PIO block I/O. Clock and pin choices follow the stock
+ * Play+ trace and the shared RT display/SD board analysis. */
+#include "play_hal.h"
+#include "hal_timer.h"
+#include "hal_debug.h"
+#include <stdint.h>
+
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
+#error "Select Play RT or Play+ for this SD backend"
+#endif
+
+#define CCM 0x400fc000u
+#define ANALOG 0x400d8000u
+#define GPIO3 0x401c0000u
+#define USDHC 0x402c0000u
+#define PRS_CIHB 1u
+#define PRS_CDIHB 2u
+#define PRS_SDSTB 8u
+#define PRS_BWEN 0x400u
+#define PRS_BREN 0x800u
+#define IRQ_CC 1u
+#define IRQ_TC 2u
+#define IRQ_BWR 0x10u
+#define IRQ_BRR 0x20u
+#define IRQ_CMD_ERR 0x000f0000u
+#define IRQ_DATA_ERR 0x10700000u
+#define MIX_DTDSEL 0x10u
+#define XF_DPSEL 0x200000u
+#define XF_CCCEN 0x80000u
+#define XF_CICEN 0x100000u
+
+volatile uint32_t hal_debug_sd[16];
+volatile uint32_t hal_sd_dbg[16];
+volatile uint32_t hal_sd_multi_use_acmd23 = 1u;
+volatile uint32_t hal_sd_multi_use_ac12 = 1u;
+volatile hal_sd_fail_t hal_sd_last_fail;
+volatile uint32_t hal_sd_wbusy_last_us, hal_sd_wbusy_max_us, hal_sd_wbusy_over250;
+volatile uint32_t hal_sd_rbusy_last_us, hal_sd_rbusy_max_us, hal_sd_rbusy_over100;
+volatile uint32_t hal_sd_wbusy_hist[8];
+volatile uint32_t hal_sd_writes, hal_sd_reads;
+volatile uint32_t hal_sd_init_cmd0, hal_sd_init_r7, hal_sd_init_cmd55;
+volatile uint32_t hal_sd_init_ocr, hal_sd_init_rca, hal_sd_init_irq;
+volatile uint32_t hal_sd_init_sub, hal_sd_init_rc;
+
+static uint32_t card_rca, high_capacity, card_ready;
+static uint64_t sector_count;
+static uint32_t sd_clock_hz = 140625u;
+
+static volatile uint32_t *reg(uint32_t address)
+{
+    return (volatile uint32_t *)(uintptr_t)address;
+}
+
+static int wait_bits(uint32_t address, uint32_t mask, int set,
+                     uint32_t timeout_us)
+{
+    uint32_t start = (uint32_t)hal_micros();
+    do {
+        if (((*reg(address) & mask) != 0u) == !!set) return 0;
+    } while ((uint32_t)hal_micros() - start < timeout_us);
+    hal_sd_last_fail.irqstat = *reg(USDHC + 0x30u);
+    hal_sd_last_fail.prsstat = *reg(USDHC + 0x24u);
+    hal_sd_last_fail.micros = (uint32_t)hal_micros() - start;
+    return -1;
+}
+
+static uint32_t command(unsigned index, uint32_t argument,
+                        unsigned response_type, uint32_t extra)
+{
+    if (wait_bits(USDHC + 0x24u, PRS_CIHB, 0, 100000u) != 0) return 0xffffffffu;
+    *reg(USDHC + 0x30u) = 0xffffffffu;
+    *reg(USDHC + 0x48u) &= ~0xb7u; /* no DMA/multi/auto CMD */
+    uint32_t flags = (uint32_t)index << 24;
+    if (response_type) {
+        flags |= (response_type == 2u ? 1u :
+                  response_type == 4u ? 3u : 2u) << 16;
+        if (response_type != 3u) flags |= XF_CCCEN | XF_CICEN;
+    }
+    *reg(USDHC + 0x08u) = argument;
+    *reg(USDHC + 0x0cu) = flags | extra;
+    uint32_t start = (uint32_t)hal_micros();
+    do {
+        uint32_t status = *reg(USDHC + 0x30u);
+        if (status & IRQ_CMD_ERR) { hal_sd_last_fail.code = status; return 0xffffffffu; }
+        if (status & IRQ_CC) {
+            *reg(USDHC + 0x30u) = IRQ_CC;
+            return response_type ? *reg(USDHC + 0x10u) : 0u;
+        }
+    } while ((uint32_t)hal_micros() - start < 100000u);
+    hal_sd_last_fail.code = 0xdead0000u | index;
+    return 0xffffffffu;
+}
+
+static uint64_t csd_sectors(const uint32_t csd[4])
+{
+    unsigned structure = csd[3] >> 30;
+    if (structure == 1u) {
+        uint32_t size = ((csd[2] & 0x3fu) << 16) | (csd[1] >> 16);
+        return ((uint64_t)size + 1u) * 1024u;
+    }
+    if (structure == 0u) {
+        unsigned read_len = (csd[2] >> 16) & 0xfu;
+        if (read_len < 9u || read_len > 11u) return 0u;
+        uint32_t size = ((csd[2] & 0x3ffu) << 2) | (csd[1] >> 30);
+        unsigned mult = (csd[1] >> 15) & 7u;
+        return ((uint64_t)size + 1u) << (mult + 2u + read_len - 9u);
+    }
+    return 0u;
+}
+
+int hal_sd_ready(void)
+{
+    if ((*reg(GPIO3 + 0x08u) & (1u << 2)) != 0u) card_ready = 0u;
+    return card_ready != 0u;
+}
+
+int hal_sd_set_clock(int fast)
+{
+    if (!card_ready) return -1;
+    /* PFD2 288 MHz / 4 USDHC root = 72 MHz. CLKFS2 / DVS3 = 6 MHz. */
+    uint32_t sys = *reg(USDHC + 0x2cu);
+    sys &= ~0x0fff0u;
+    sys |= (fast ? (2u << 8) | (2u << 4) : (16u << 8) | (15u << 4));
+    sys |= 14u << 16;
+    *reg(USDHC + 0x2cu) = sys;
+    if (wait_bits(USDHC + 0x24u, PRS_SDSTB, 1, 100000u) != 0) return -1;
+    sd_clock_hz = fast ? 6000000u : 140625u;
+    return 0;
+}
+
+int hal_sd_init(void)
+{
+    card_ready = 0u;
+    hal_sd_init_rc = 0u;
+    *reg(CCM + 0x70u) |= 3u << 26; /* GPIO3 gate */
+    *reg(0x401f81dcu) = 5u; /* SD_B1_02 card detect, active low */
+    *reg(0x401f83ccu) = 0x70b0u;
+    *reg(GPIO3 + 0x04u) &= ~(1u << 2);
+    if ((*reg(GPIO3 + 0x08u) & (1u << 2)) != 0u) return -1;
+    uint32_t pll = *reg(ANALOG + 0x30u);
+    uint32_t pfd = *reg(ANALOG + 0x100u);
+    if ((pll & 0x80002001u) != 0x80002001u ||
+        (pfd & 0x00ff0000u) != ((33u << 16) | 0x00400000u)) return -1;
+    *reg(CCM + 0x7cu) &= ~(3u << 2); /* close USDHC1 gate */
+    *reg(CCM + 0x1cu) &= ~(1u << 16); /* PFD2 source */
+    *reg(CCM + 0x24u) = (*reg(CCM + 0x24u) & ~0x3800u) | (3u << 11);
+    *reg(CCM + 0x7cu) |= 3u << 2;
+    for (unsigned pin = 0u; pin < 6u; pin++) {
+        *reg(0x401f81bcu + 4u * pin) = 0u;
+        *reg(0x401f83acu + 4u * pin) = pin == 1u ? 0x0110f1u : 0x01f0f1u;
+    }
+    *reg(USDHC + 0x2cu) |= 0x07000000u; /* reset all/command/data */
+    if (wait_bits(USDHC + 0x2cu, 0x07000000u, 0, 100000u) != 0) return -1;
+    *reg(USDHC + 0x28u) = (*reg(USDHC + 0x28u) & ~0x33eu) | 0x20u;
+    *reg(USDHC + 0x48u) &= ~1u;
+    *reg(USDHC + 0x38u) = 0u;
+    *reg(USDHC + 0x34u) = 0xffffffffu;
+    *reg(USDHC + 0x30u) = 0xffffffffu;
+    *reg(USDHC + 0x2cu) = (*reg(USDHC + 0x2cu) & ~0xffff0u) |
+                            (16u << 8) | (15u << 4) | (14u << 16);
+    if (wait_bits(USDHC + 0x24u, PRS_SDSTB, 1, 100000u) != 0) return -1;
+    *reg(USDHC + 0x2cu) |= 1u << 27; /* initialization clocks */
+    if (wait_bits(USDHC + 0x2cu, 1u << 27, 0, 100000u) != 0) return -1;
+    hal_sd_init_cmd0 = command(0u, 0u, 0u, 0u);
+    if (hal_sd_init_cmd0 == 0xffffffffu) return -1;
+    hal_sd_init_r7 = command(8u, 0x1aau, 1u, 0u);
+    if ((hal_sd_init_r7 & 0xfffu) != 0x1aau) return -1;
+    uint32_t ocr = 0u;
+    for (unsigned i = 0u; i < 1000u; i++) {
+        hal_sd_init_cmd55 = command(55u, 0u, 1u, 0u);
+        if (hal_sd_init_cmd55 == 0xffffffffu) return -1;
+        ocr = command(41u, 0x40ff8000u, 3u, 0u);
+        if (ocr == 0xffffffffu) return -1;
+        if (ocr & 0x80000000u) break;
+        if (i == 999u) return -1;
+    }
+    hal_sd_init_ocr = ocr;
+    if (command(2u, 0u, 2u, 0u) == 0xffffffffu) return -1;
+    uint32_t rca = command(3u, 0u, 1u, 0u);
+    if (rca == 0xffffffffu || !(rca >> 16)) return -1;
+    card_rca = rca >> 16;
+    hal_sd_init_rca = card_rca;
+    if (command(9u, card_rca << 16, 2u, 0u) == 0xffffffffu) return -1;
+    uint32_t csd[4];
+    csd[0] = *reg(USDHC + 0x10u) << 8;
+    csd[1] = (*reg(USDHC + 0x14u) << 8) | (*reg(USDHC + 0x10u) >> 24);
+    csd[2] = (*reg(USDHC + 0x18u) << 8) | (*reg(USDHC + 0x14u) >> 24);
+    csd[3] = (*reg(USDHC + 0x1cu) << 8) | (*reg(USDHC + 0x18u) >> 24);
+    sector_count = csd_sectors(csd);
+    if (!sector_count) return -1;
+    if (command(7u, card_rca << 16, 4u, 0u) == 0xffffffffu ||
+        wait_bits(USDHC + 0x24u, PRS_CDIHB, 0, 100000u) != 0) return -1;
+    high_capacity = (ocr >> 30) & 1u;
+    if (!high_capacity && command(16u, 512u, 1u, 0u) == 0xffffffffu) return -1;
+    card_ready = 1u;
+    sd_clock_hz = 140625u;
+    return 0;
+}
+
+static int block_address(uint32_t block, uint32_t *address)
+{
+    if (!hal_sd_ready() || !address || (uint64_t)block >= sector_count ||
+        (!high_capacity && block > UINT32_MAX / 512u)) return -1;
+    *address = high_capacity ? block : block * 512u;
+    return 0;
+}
+
+static int transfer(uint32_t block, void *data, int write)
+{
+    uint32_t address;
+    if (!data || block_address(block, &address) != 0) return -1;
+    if (wait_bits(USDHC + 0x24u, PRS_CIHB | PRS_CDIHB, 0, 100000u) != 0)
+        return -1;
+    *reg(USDHC + 0x30u) = 0xffffffffu;
+    *reg(USDHC + 0x04u) = (1u << 16) | 512u;
+    uint32_t watermark = *reg(USDHC + 0x44u);
+    *reg(USDHC + 0x44u) = write ? (watermark & ~0xffu) | 16u :
+                                 (watermark & ~(0xffu << 16)) | (16u << 16);
+    *reg(USDHC + 0x48u) = (*reg(USDHC + 0x48u) & ~0xb7u) |
+                            (write ? 0u : MIX_DTDSEL);
+    *reg(USDHC + 0x08u) = address;
+    *reg(USDHC + 0x0cu) = ((write ? 24u : 17u) << 24) |
+                            XF_DPSEL | (2u << 16) | XF_CCCEN | XF_CICEN;
+    hal_sd_last_fail.sub = 1u;
+    uint32_t start = (uint32_t)hal_micros();
+    for (;;) {
+        uint32_t status = *reg(USDHC + 0x30u);
+        if (status & (IRQ_CMD_ERR | IRQ_DATA_ERR)) goto fail;
+        if (status & IRQ_CC) { *reg(USDHC + 0x30u) = IRQ_CC; break; }
+        if ((uint32_t)hal_micros() - start >= 100000u) goto fail;
+    }
+    uint8_t *bytes = data;
+    for (unsigned batch = 0; batch < 8u; batch++) {
+        hal_sd_last_fail.sub = 2u + batch;
+        uint32_t flag = write ? IRQ_BWR : IRQ_BRR;
+        start = (uint32_t)hal_micros();
+        for (;;) {
+            uint32_t status = *reg(USDHC + 0x30u);
+            if (status & IRQ_DATA_ERR) goto fail;
+            /* USDHC exposes FIFO readiness in PRES_STATE. The QEMU SDHCI
+             * model signals BRR/BWR once per block while real hardware may
+             * reassert them at each watermark. Both expose BREN/BWEN. */
+            if ((status & flag) || (*reg(USDHC + 0x24u) &
+                                    (write ? PRS_BWEN : PRS_BREN))) break;
+            if ((uint32_t)hal_micros() - start >= 150000u) goto fail;
+        }
+        for (unsigned word = 0; word < 16u; word++) {
+            unsigned offset = batch * 64u + word * 4u;
+            if (write) {
+                uint32_t value = (uint32_t)bytes[offset] |
+                    ((uint32_t)bytes[offset + 1u] << 8) |
+                    ((uint32_t)bytes[offset + 2u] << 16) |
+                    ((uint32_t)bytes[offset + 3u] << 24);
+                *reg(USDHC + 0x20u) = value;
+            } else {
+                uint32_t value = *reg(USDHC + 0x20u);
+                bytes[offset] = value;
+                bytes[offset + 1u] = value >> 8;
+                bytes[offset + 2u] = value >> 16;
+                bytes[offset + 3u] = value >> 24;
+            }
+        }
+        *reg(USDHC + 0x30u) = flag;
+    }
+    hal_sd_last_fail.sub = 10u;
+    if (wait_bits(USDHC + 0x30u, IRQ_TC, 1, 500000u) != 0) goto fail;
+    *reg(USDHC + 0x30u) = IRQ_TC;
+    if (write) hal_sd_writes++;
+    else hal_sd_reads++;
+    return 0;
+fail:
+    hal_sd_last_fail.irqstat = *reg(USDHC + 0x30u);
+    hal_sd_last_fail.prsstat = *reg(USDHC + 0x24u);
+    hal_sd_last_fail.block = block;
+    hal_sd_last_fail.code = write ? 24u : 17u;
+    card_ready = 0u;
+    return -1;
+}
+
+int hal_sd_read_block(uint32_t block, void *dst) { return transfer(block, dst, 0); }
+int hal_sd_write_block(uint32_t block, const void *src)
+{
+    return transfer(block, (void *)src, 1);
+}
+int hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count)
+{
+    if (!dst || !count || count > UINT32_MAX - block ||
+        count > UINT32_MAX / 512u) return -1;
+    for (uint32_t i = 0; i < count; i++)
+        if (hal_sd_read_block(block + i, (uint8_t *)dst + i * 512u) != 0) return -1;
+    return 0;
+}
+
+int hal_sd_sync(void)
+{
+    if (!hal_sd_ready()) return -1;
+    uint32_t start = (uint32_t)hal_micros();
+    do {
+        uint32_t response = command(13u, card_rca << 16, 1u, 0u);
+        if (response == 0xffffffffu) return -1;
+        if ((response & (1u << 8)) && ((response >> 9) & 0xfu) == 4u)
+            return 0;
+    } while ((uint32_t)hal_micros() - start < 500000u);
+    return -1;
+}
+
+void hal_sd_stats_reset(void)
+{
+    hal_sd_writes = hal_sd_reads = 0u;
+    hal_sd_wbusy_last_us = hal_sd_wbusy_max_us = hal_sd_wbusy_over250 = 0u;
+    hal_sd_rbusy_last_us = hal_sd_rbusy_max_us = hal_sd_rbusy_over100 = 0u;
+    for (unsigned i = 0; i < 8u; i++) hal_sd_wbusy_hist[i] = 0u;
+}
+
+void hal_sd_timing(hal_sd_timing_t *out)
+{
+    if (!out) return;
+    out->clock_hz = sd_clock_hz;
+    out->block_us = (uint32_t)((4096000000ull + sd_clock_hz - 1u) / sd_clock_hz);
+    out->cmd_us = 100000u;
+    out->read_us = 150000u;
+    out->write_us = 500000u;
+    out->busy_us = 500000u;
+    out->dtocv = 14u;
+}

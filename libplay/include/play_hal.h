@@ -307,9 +307,9 @@ bool     pin_claim(uint8_t port, uint8_t pin, uint8_t owner);
 extern volatile uint32_t hal_pin_fault;         /* 0 = no conflict          */
 extern volatile uint32_t hal_pin_fault_count;   /* refused claims           */
 
-/* --- SD card on the eSDHC (polled PIO block reads) ----------------------- */
+/* --- SD card on the board's SDHC controller (polled PIO) ----------------- */
 typedef struct {
-    uint32_t clock_hz;      /* 375000 or 6000000                          */
+    uint32_t clock_hz;      /* actual selected card clock                 */
     uint32_t block_us;      /* one 512-byte block at clock_hz             */
     uint32_t cmd_us;        /* command-response deadline                  */
     uint32_t read_us;       /* read data deadline (100 ms + block + margin) */
@@ -321,8 +321,8 @@ typedef struct {
 int  hal_sd_init(void);              /* 0 = card selected and ready        */
 int  hal_sd_set_clock(int fast);     /* 0 = 375 kHz, 1 = 6 MHz; 0 on success */
 int  hal_sd_read_block(uint32_t block, void *dst);
-/* Bulk read: one CMD18 for `count` consecutive blocks, auto CMD12.  Falls
- * back to hal_sd_read_block() for count == 1.  Returns 0 on success. */
+/* Bulk read: K66 uses CMD18 for consecutive blocks; the M7 backend currently
+ * loops over CMD17. Returns 0 on success. */
 int  hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count);
 int  hal_sd_write_block(uint32_t block, const void *src);
 

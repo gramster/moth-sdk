@@ -494,3 +494,28 @@ midi-probes-emulator-test: midi-probes
 	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
 	$(PYTHON) tools/check_midi_probes.py --qemu $(PLAYEMU_QEMU)
 .PHONY: midi-probes-emulator-test
+
+# USDHC1 single-block read/write and card sync through the public SD API.
+IMX_SD_SRC := libplay/boards/imx/startup.S \
+              libplay/boards/imx/sd_probe.c \
+              libplay/boards/imx/hal_clock_imx.c \
+              libplay/boards/imx/hal_time_imx.c \
+              libplay/boards/imx/hal_sd_imx.c libplay/src/hal_board.c
+build/sd-probes/probe-rt.elf: $(IMX_SD_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_SD_SRC) -lgcc -o $@
+build/sd-probes/probe-plus.elf: $(IMX_SD_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_SD_SRC) -lgcc -o $@
+build/sd-probes/probe-%.bin: build/sd-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+sd-probes: build/sd-probes/probe-rt.bin build/sd-probes/probe-plus.bin
+.PHONY: sd-probes
+sd-probes-emulator-test: sd-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_sd_probes.py --qemu $(PLAYEMU_QEMU)
+.PHONY: sd-probes-emulator-test

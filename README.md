@@ -61,6 +61,11 @@ backend through the public `hal_midi_uart_*` API. Both emulated boards
 transmit a note, receive three bytes through IRQ 23, and parse a CC. The
 physical DIN jacks and transmit polarity have not been measured.
 
+`make sd-probes-emulator-test` checks RT/Play+ USDHC1 card initialization,
+single-block read/write/readback, fast clock selection, and CMD13 sync on
+disposable emulator cards. M7 bulk reads currently use repeated CMD17;
+resumable write APIs and physical card timing remain to be implemented.
+
 `make exception-probes-emulator-test` verifies the M7 writable vector table,
 PendSV request, and board-mapped interrupt priority API on both boards.
 These replace the composer's direct NVIC writes; the app still needs its
