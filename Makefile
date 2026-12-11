@@ -123,6 +123,15 @@ $(eval $(call HOST_TEST,audio-out-test,tests/audio/test_output.c libplay/src/aud
 $(eval $(call HOST_TEST,sgtl5000-test,tests/audio/test_sgtl5000.c libplay/src/hal_sgtl5000.c))
 $(eval $(call HOST_TEST,sample-wav-test,tests/sample/test_sample.c libplay/src/sample_wav.c))
 $(eval $(call HOST_TEST,fw-image-k66-test,tests/test_fw_image_k66.c libplay/src/fw_image_k66.c))
+build/fw-update-unavailable-rt: tests/test_hal_fw_update_unavailable.c libplay/src/hal_fw_update.c libplay/include/hal_fw_update.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_RT tests/test_hal_fw_update_unavailable.c libplay/src/hal_fw_update.c -o $@
+build/fw-update-unavailable-plus: tests/test_hal_fw_update_unavailable.c libplay/src/hal_fw_update.c libplay/include/hal_fw_update.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_PLUS tests/test_hal_fw_update_unavailable.c libplay/src/hal_fw_update.c -o $@
+fw-update-unavailable-test: build/fw-update-unavailable-rt build/fw-update-unavailable-plus
+	./build/fw-update-unavailable-rt
+	./build/fw-update-unavailable-plus
 build/board-test-k66: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
 	@mkdir -p $(dir $@)
 	$(HOST) tests/test_board.c libplay/src/hal_board.c -o $@
