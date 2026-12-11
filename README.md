@@ -6,6 +6,9 @@ An open-source bare-metal C SDK and host simulator for the Polyend Play family. 
 
 ## Play-family port status
 
+For application development, start with the [platform API guide](docs/API_REFERENCE.md)
+and the [standalone app example](apps/README.md).
+
 For the current cross-board API surface and K66-only calls still declared in
 the historical `play_hal.h`, see [API portability](docs/API_PORTABILITY.md).
 
