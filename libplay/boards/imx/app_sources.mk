@@ -46,6 +46,7 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_exception_imx.c \
     libplay/boards/imx/hal_i2c_imx.c \
     libplay/boards/imx/hal_init_imx.c \
+    libplay/boards/imx/hal_irq_cost_imx.c \
     libplay/boards/imx/hal_irq_priority_imx.c \
     libplay/boards/imx/hal_keypad_imx.c \
     libplay/boards/imx/hal_led_frame_imx.c \

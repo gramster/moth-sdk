@@ -17,13 +17,14 @@ but does not rasterize `CMD_SNAPSHOT` into RAM_G; captured pixels require
 hardware verification. Other M7 implementations are tested in PlayEmu QEMU;
 K66 is the only hardware-tested SDK backend. See the probe targets in the
 root Makefile and Moth's `docs/PLAY_FAMILY_PORT.md` for test scope.
+The IRQ cost API also links on every board. M7 records SysTick automatically;
+other IRQ IDs require their handler to call `hal_irq_cost_add()`.
 
 ## Declared in `play_hal.h`, absent from the M7 source manifest
 
 | Area | Calls | Status |
 | --- | --- | --- |
 | SD multi-block write scheduling | `hal_sd_write_multi_{start,step,abort}` | K66 only. M7 now has a resumable single-block CMD24 path in addition to synchronous writes; CMD25 sessions and ACMD23 pre-erase are not yet implemented. |
-| IRQ diagnostics | `hal_irq_cost_{add,get,reset}`, `hal_systick_cost()`, `_reset()` | K66 only. M7 audio exposes callback and ISR cycle counters separately. |
 | K66 startup/fault diagnostics | `hal_boot_{stage,heartbeat,fault}`, `hal_panic()`, `hal_clock_{init,app_init}()`, `hal_sdram_init()` | K66 only. M7 startup owns its clock and SEMC sequence; applications call `hal_init()`. |
 | K66 USB helpers | `hal_usb_midi_send()`, `hal_usb_set_midi_sink()` | Use `midi_port.h` for the portable parsed USB MIDI path. M7 USB controller APIs differ internally. |
 | Legacy video helpers | `hal_video_{display_rects,display_test,present_rgb565,frames}`, `hal_video_test_colour()` | K66 only. Use EVE command/display APIs for portable UI. |

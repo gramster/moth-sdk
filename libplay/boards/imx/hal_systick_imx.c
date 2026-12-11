@@ -27,5 +27,7 @@ void hal_systick_init(void)
 
 void SysTick_Handler(void)
 {
+    uint32_t start = HAL_DWT_CYCCNT;
     hal_input_tick();
+    hal_irq_cost_add(HAL_IRQ_SYSTICK, HAL_DWT_CYCCNT - start);
 }

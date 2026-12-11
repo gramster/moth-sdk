@@ -404,6 +404,7 @@ IMX_SYSTICK_SRC := libplay/boards/imx/startup.S \
                    libplay/boards/imx/systick_probe.c \
                    libplay/boards/imx/hal_time_imx.c \
                    libplay/boards/imx/hal_systick_imx.c \
+                   libplay/boards/imx/hal_irq_cost_imx.c \
                    libplay/src/hal_board.c
 build/systick-probes/probe-rt.elf: $(IMX_SYSTICK_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)

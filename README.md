@@ -39,7 +39,10 @@ The i.MX port now has emulator-tested GPT1 timing, keypad/encoder input, and
 an early two-bank SEMC initializer under `libplay/boards/imx/`. Run
 `make clock-probes-emulator-test` to check the PLL2/PFD2/SEMC clock contract.
 Run `make systick-probes-emulator-test` to verify the M7 vector table and
-repeated input tick interrupts using the measured core rate.
+repeated input tick interrupts using the measured core rate. The same probe
+checks the public IRQ cost and SysTick cost APIs, including counter reset.
+The M7 backend records SysTick automatically; applications and other drivers
+can add measurements for the remaining IRQ IDs with `hal_irq_cost_add()`.
 Moth's `apps/port_probe` runs the actual SEMC initializer and checks both RAM
 banks with `make memory-check`; this uses a probe-only safe FlexSPI clock state
 because PlayEmu starts without Polyend's loader. These checks do not establish

@@ -23,7 +23,19 @@ int main(void)
     while ((uint32_t)(hal_millis() - start) < 12u) { }
     marker[5] = ticks;
     marker[6] = rate;
-    marker[4] = rate >= 594u && rate <= 606u && ticks >= 8u &&
-                ticks <= 14u ? 0x53595354u : 0u;
+    uint32_t mean, maximum, samples;
+    hal_systick_cost(&mean, &maximum, &samples);
+    hal_irq_cost_t cost;
+    hal_irq_cost_get(HAL_IRQ_SYSTICK, &cost);
+    int valid = rate >= 594u && rate <= 606u && ticks >= 8u &&
+                ticks <= 14u && samples >= 8u && samples <= ticks &&
+                mean > 0u && maximum >= mean && cost.count >= samples &&
+                cost.max >= cost.mean;
+    __asm volatile("cpsid i" ::: "memory");
+    hal_irq_cost_reset();
+    hal_systick_cost_reset();
+    hal_irq_cost_get(HAL_IRQ_SYSTICK, &cost);
+    valid = valid && cost.count == 0u && cost.sum == 0u && cost.max == 0u;
+    marker[4] = valid ? 0x53595354u : 0u;
     for (;;) { }
 }
