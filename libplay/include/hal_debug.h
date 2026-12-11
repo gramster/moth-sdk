@@ -22,7 +22,7 @@
  *         (b = detents), 7 MIDI (a = status, b = data1 | data2 << 8, fed
  *         to the USB-MIDI receive path), 9 text command (a: 1 PING,
  *         2 PLAY, 3 STOP, 4 STATS, 5 CRC).  The app drains kinds 1-6/9
- *         (composer SOAK builds; tools/board_link.py).
+ *         (an application may consume these, as in the composer SOAK build).
  *   0x4D  EVE state dump: wValue 0xFFFF = header, else chunk; wIndex
  *         0 = RAM_G, 1 = RAM_DL, 2 = registers (HAL_EVE_DUMP_* in play_hal.h)
  *

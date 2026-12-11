@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/* Persistent diagnostics used by the optional application soak build.
+/* Persistent diagnostics for applications that need boot and fault records.
  * The SDK owns the board-specific retention address and reset registers. */
 void hal_diag_stage_set(uint32_t stage);
 uint32_t hal_diag_stage_get(void);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Cortex-M7 entry for the Moth RT/Play+ memory contract. board_memory_init
+/* Cortex-M7 application entry for the Play RT/Play+ memory contract. board_memory_init
  * must return zero only after both SEMC banks are accessible. */
 .syntax unified
 .cpu cortex-m7
