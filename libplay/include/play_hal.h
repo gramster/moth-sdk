@@ -111,6 +111,10 @@ typedef enum {
     HAL_EV_PAD = 4,         /* id = row * 20 + col, value = 1 press / 0 release */
 } hal_ev_type;
 
+/* Play+ has one active-high button input outside the twelve-channel mux.
+ * Its physical label and application role are not yet established. */
+#define HAL_BUTTON_DIRECT12_ID 20u
+
 typedef struct {
     uint16_t tick;          /* ms since boot                                  */
     uint8_t  type, id;

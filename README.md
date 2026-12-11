@@ -76,6 +76,12 @@ backend through the public `hal_midi_uart_*` API. Both emulated boards
 transmit a note, receive three bytes through IRQ 23, and parse a CC. The
 physical DIN jacks and transmit polarity have not been measured.
 
+Play+ also exposes its separate active-high GPIO1_IO20 input as
+`HAL_EV_BUTTON` ID 20, outside the twelve-channel button mux. The SDK polls
+it every 50 ms, reports press and release edges, and identifies it as
+`direct12` through `hal_buttons_mux_name(12)`. The physical label and role
+remain unknown; applications can decide how to use the event.
+
 `make sd-probes-emulator-test` checks RT/Play+ USDHC1 card initialization,
 single-block read/write/readback, fast clock selection, and CMD13 sync on
 disposable emulator cards. M7 bulk reads currently use repeated CMD17;
