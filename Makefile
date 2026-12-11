@@ -417,16 +417,17 @@ IMX_EVE_SRC := libplay/boards/imx/startup.S \
                libplay/boards/imx/eve_probe.c \
                libplay/boards/imx/hal_clock_imx.c \
                libplay/boards/imx/hal_eve_bus_imx.c \
+               libplay/boards/imx/hal_display_imx.c \
                libplay/boards/imx/hal_ws2812_imx.c \
                libplay/boards/imx/hal_led_frame_imx.c libplay/src/hal_board.c
 build/eve-probes/probe-rt.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+	$(IMX_CC) $(IMX_FLAGS) -ffunction-sections -fdata-sections -DLIBPLAY_BOARD_RT -nostdlib \
 		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
 		-T libplay/boards/imx/probe.ld $(IMX_EVE_SRC) -lgcc -o $@
 build/eve-probes/probe-plus.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+	$(IMX_CC) $(IMX_FLAGS) -ffunction-sections -fdata-sections -DLIBPLAY_BOARD_PLUS -nostdlib \
 		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
 		-T libplay/boards/imx/probe.ld $(IMX_EVE_SRC) -lgcc -o $@
 build/eve-probes/probe-%.bin: build/eve-probes/probe-%.elf

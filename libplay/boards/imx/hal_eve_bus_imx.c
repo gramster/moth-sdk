@@ -15,6 +15,7 @@
 #define EVE_CS (1u << 28)
 
 static uint32_t status = 1u;
+volatile uint32_t hal_spi2_timeouts;
 
 static volatile uint32_t *reg(uint32_t address)
 {
@@ -108,20 +109,20 @@ uint8_t hal_eve_bus_imx_xfer(uint8_t value)
     if (status) return 0xffu;
     uint32_t tries = 1000000u;
     while ((*reg(LPSPI3_BASE + 0x5cu) & 0x1fu) != 0u && --tries) { }
-    if (!tries) { status = 3u; return 0xffu; }
+    if (!tries) { status = 3u; hal_spi2_timeouts++; return 0xffu; }
     tries = 32u;
     while ((*reg(LPSPI3_BASE + 0x5cu) & (0x1fu << 16)) != 0u && --tries) {
         (void)*reg(LPSPI3_BASE + 0x74u);
     }
-    if (!tries) { status = 3u; return 0xffu; }
+    if (!tries) { status = 3u; hal_spi2_timeouts++; return 0xffu; }
     *reg(LPSPI3_BASE + 0x64u) = value;
     tries = 1000000u;
     while ((*reg(LPSPI3_BASE + 0x5cu) & (0x1fu << 16)) == 0u && --tries) { }
-    if (!tries) { status = 3u; return 0xffu; }
+    if (!tries) { status = 3u; hal_spi2_timeouts++; return 0xffu; }
     uint8_t result = (uint8_t)*reg(LPSPI3_BASE + 0x74u);
     tries = 1000000u;
     while ((*reg(LPSPI3_BASE + 0x14u) & 0x1000000u) != 0u && --tries) { }
-    if (!tries) status = 3u;
+    if (!tries) { status = 3u; hal_spi2_timeouts++; }
     return result;
 }
 

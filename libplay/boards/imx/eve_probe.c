@@ -3,6 +3,7 @@
 #include "hal_board.h"
 #include "hal_clock_imx.h"
 #include "hal_eve_bus_imx.h"
+#include "hal_display_upload_check.h"
 #include "hal_led_imx.h"
 #include "play_hal.h"
 
@@ -29,15 +30,21 @@ int main(void)
         marker[4] = 0x20u;
         for (;;) { }
     }
-    if (hal_eve_bus_imx_init() != 0u) {
-        marker[4] = 0x30u + hal_eve_bus_imx_status();
+    hal_display_init();
+    marker[5] = hal_eve_read_reg(0x302000u); /* REG_ID via public API */
+    marker[6] = hal_eve_read_reg(0x302070u); /* configured PCLK */
+    if (!hal_display_check() || marker[5] != 0x7cu || marker[6] != 9u) {
+        marker[4] = 0x40u;
         for (;;) { }
     }
-    hal_eve_bus_imx_power_cycle();
-    hal_eve_bus_imx_host_command(0u); /* ACTIVE */
-    marker[5] = hal_eve_bus_imx_read8(0x302000u); /* REG_ID */
-    if (marker[5] != 0x7cu || hal_eve_bus_imx_status() != 0u) {
-        marker[4] = 0x40u;
+    hal_eve_bus_imx_write(0x000100u, 0x5a31c7e2u, 4u);
+    uint32_t readback = 0u;
+    uint32_t crc = 0u;
+    if (hal_display_read_ramg(0x100u, &readback, 4u) != 0 ||
+        readback != 0x5a31c7e2u ||
+        hal_display_crc_ramg_ex(0x100u, 4u, &crc) != 0 ||
+        crc != hal_upload_crc32(&readback, 4u)) {
+        marker[4] = 0x41u;
         for (;;) { }
     }
     hal_eve_bus_imx_write(0x308000u, 0xffffff00u, 4u); /* CMD_DLSTART */

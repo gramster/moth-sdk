@@ -1,6 +1,6 @@
 # moth-sdk
 
-An open-source bare-metal C SDK and host simulator for the NXP MK66FN2M0-based Polyend Play hardware (EVE display, 8x20 RGB pad matrix, 15 capacitive-touch knobs, rotary encoder, MIDI DIN/USB, SD card, and SGTL5000 I2S audio).
+An open-source bare-metal C SDK and host simulator for the Polyend Play family. The K66 Play backend is hardware-tested; Play RT and Play+ Cortex-M7 backends are in development.
 
 > **Disclaimer:** This is an unofficial community SDK. It is not affiliated with, endorsed by, or supported by Polyend. Flashing your own firmware is at your own risk.
 
@@ -46,9 +46,11 @@ test. Physical channel order and pad wiring remain unverified.
 
 The RT/Play+ FT81x bus now has an LPSPI3 backend under
 `libplay/boards/imx/`. `make eve-probes-emulator-test` confirms both boards
-read EVE ID `0x7c` and submit a command-list display swap after the LED bus
-has configured their shared clock root. The full panel and Moth UI APIs are
-still being moved onto this transport.
+initialize the panel through `hal_display_init`, read EVE ID `0x7c` and PCLK
+through `hal_eve_read_reg`, verify RAM_G readback and CRC, and submit a
+display-list swap after the LED bus has configured their shared clock root.
+The display backend is emulator-tested; Moth's CMDB text/UI rendering and
+physical panel timing still need validation.
 The command-list, RAM_G font-upload and video writers now use a shared
 board-selected EVE byte transport, and compile for K66, RT and Play+.
 
