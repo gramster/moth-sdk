@@ -6,6 +6,9 @@ An open-source bare-metal C SDK and host simulator for the Polyend Play family. 
 
 ## Play-family port status
 
+For the current cross-board API surface and K66-only calls still declared in
+the historical `play_hal.h`, see [API portability](docs/API_PORTABILITY.md).
+
 The K66 firmware drivers are the only tested device backend. `hal_board_info()`
 now records the distinct K66, original Play RT, and Play+ application origins
 and external RAM banks; see `libplay/include/hal_board.h`. RT and Play+ hardware
