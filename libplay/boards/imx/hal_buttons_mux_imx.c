@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 /* Play RT/Play+ button and knob scan. GPIO2[25,24,16,17] select the
  * shared four-bit mux; GPIO1_IO14 reads its active-low button output.
- * ADC2 channels 13 and 5 read the two knob axes. The pin route is supported
+ * ADC1 channels 13 and 5 read the two knob axes, as observed in the stock
+ * Play RT and Play+ firmware ADC traces. The pin route is supported
  * by the Play+ stock pin inventory and PlayEmu model; physical control
  * positions and analog direction still require device validation. */
 #include "play_hal.h"
@@ -16,7 +17,7 @@
 
 #define GPIO1 0x401b8000u
 #define GPIO2 0x401bc000u
-#define ADC2 0x400c8000u
+#define ADC1 0x400c4000u
 #define SELECT_MASK ((1u << 25) | (1u << 24) | (1u << 16) | (1u << 17))
 #define BUTTON_COUNT 12u
 #define MUX_COUNT 15u
@@ -50,9 +51,9 @@ static void mux_select(uint8_t code)
 
 void hal_knobs_init(void)
 {
-    *reg(0x400fc000u, 0x6cu) |= 3u << 8; /* CCM CCGR1 CG4: ADC2 */
-    *reg(ADC2, 0x08u) = 4u; /* 12-bit, bus clock */
-    *reg(ADC2, 0x48u) = 0u; /* no averaging/calibration */
+    *reg(0x400fc000u, 0x6cu) |= 3u << 16; /* CCM CCGR1 CG8: ADC1 */
+    *reg(ADC1, 0x08u) = 4u; /* 12-bit, bus clock */
+    *reg(ADC1, 0x48u) = 0u; /* no averaging/calibration */
     hal_knobs15_init();
 }
 
@@ -60,13 +61,13 @@ int hal_knobs_adc_start(uint8_t channel)
 {
     if (channel != HAL_KNOBS15_ADC_A && channel != HAL_KNOBS15_ADC_B)
         return -1;
-    *reg(ADC2, 0x00u) = channel == HAL_KNOBS15_ADC_A ? 13u : 5u;
+    *reg(ADC1, 0x00u) = channel == HAL_KNOBS15_ADC_A ? 13u : 5u;
     return 0;
 }
 
-int hal_knobs_adc_ready(void) { return (*reg(ADC2, 0x20u) & 1u) != 0u; }
+int hal_knobs_adc_ready(void) { return (*reg(ADC1, 0x20u) & 1u) != 0u; }
 uint16_t hal_knobs_adc_result(void)
-{ return (uint16_t)(*reg(ADC2, 0x24u) & 0x0fffu); }
+{ return (uint16_t)(*reg(ADC1, 0x24u) & 0x0fffu); }
 
 uint16_t hal_knobs_adc(int channel)
 {
