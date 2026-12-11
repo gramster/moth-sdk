@@ -7,6 +7,7 @@ window. For RT Play, a user-supplied stock Play PPF can provide its unchanged
 K66 companion stream. Bootloader acceptance and recovery remain unverified.
 """
 import argparse
+import re
 import struct
 from pathlib import Path
 from typing import Optional
@@ -14,10 +15,31 @@ from typing import Optional
 from ppf import mem_to_hex
 
 
-BOARDS = {
-    "rt": (0x60020000, 0x1E0000),
-    "plus": (0x60030000, 0x1D0000),
-}
+def board_contracts():
+    """Read the same literal M7 image limits consumed by application builds."""
+    profile = (Path(__file__).resolve().parents[1] /
+               "libplay/boards/imx/app_sources.mk").read_text()
+    values = {}
+    for match in re.finditer(
+            r"^LP_IMX_(RT|PLUS)_(APP_ORIGIN|FLASH_LENGTH)\s*:=\s*"
+            r"(0x[0-9a-fA-F]+)\s*$", profile, re.MULTILINE):
+        key = (match.group(1).lower(), match.group(2))
+        if key in values:
+            raise ValueError(f"duplicate SDK board contract {key}")
+        values[key] = int(match.group(3), 16)
+    expected = {(board, field) for board in ("rt", "plus")
+                for field in ("APP_ORIGIN", "FLASH_LENGTH")}
+    if set(values) != expected:
+        raise ValueError("incomplete SDK M7 board contract")
+    boards = {board: (values[board, "APP_ORIGIN"],
+                      values[board, "FLASH_LENGTH"])
+              for board in ("rt", "plus")}
+    if any(origin + length != 0x60200000 for origin, length in boards.values()):
+        raise ValueError("SDK M7 package window exceeds conservative flash bound")
+    return boards
+
+
+BOARDS = board_contracts()
 DTCM_START = 0x20000000
 DTCM_END = 0x20040000
 

@@ -136,12 +136,12 @@ fw-update-unavailable-test: build/fw-update-unavailable-rt build/fw-update-unava
 build/board-test-k66: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
 	@mkdir -p $(dir $@)
 	$(HOST) tests/test_board.c libplay/src/hal_board.c -o $@
-build/board-test-rt: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
+build/board-test-rt: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h libplay/boards/imx/app_sources.mk
 	@mkdir -p $(dir $@)
-	$(HOST) -DLIBPLAY_BOARD_RT tests/test_board.c libplay/src/hal_board.c -o $@
-build/board-test-plus: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
+	$(HOST) $(LP_IMX_RT_CFLAGS) -DHAL_EXPECTED_APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) tests/test_board.c libplay/src/hal_board.c -o $@
+build/board-test-plus: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h libplay/boards/imx/app_sources.mk
 	@mkdir -p $(dir $@)
-	$(HOST) -DLIBPLAY_BOARD_PLUS tests/test_board.c libplay/src/hal_board.c -o $@
+	$(HOST) $(LP_IMX_PLUS_CFLAGS) -DHAL_EXPECTED_APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) tests/test_board.c libplay/src/hal_board.c -o $@
 board-test: build/board-test-k66 build/board-test-rt build/board-test-plus
 	@./build/board-test-k66
 	@./build/board-test-rt

@@ -14,6 +14,9 @@ board profile does not make a K66 firmware image portable to an RT board.
 For M7 application builds, `libplay/boards/imx/app_sources.mk` also exports
 the Cortex-M7 flags, board defines, application origins and flash windows.
 Applications can include that manifest instead of repeating those values.
+The offline M7 packager reads its origin and window from the same manifest;
+`make board-test m7-image-test` checks the C board API and package contract
+against it.
 
 Applications can use `hal_fw_update.h` for board-selected firmware staging and
 installation. The application supplies SD file discovery, a staging buffer and
