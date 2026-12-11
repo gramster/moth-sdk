@@ -10,9 +10,15 @@
 
 #include <stdint.h>
 
+#if defined(LIBPLAY_BOARD_PLUS)
+/* Stock Play+ transfers 161 indexed RGB slots in a 7728-byte SPI frame. */
+#define HAL_LED_CHAIN 161
+#else
+/* K66 and RT stock frames each contain 322 RGB slots. */
 #define HAL_LED_CHAIN 322
+#endif
 #define HAL_LED_PADS 160          /* 8 rows x 20 columns, id = row*20+col */
-#define HAL_LED_KEYPAD 160        /* 0..159, two LEDs each */
+#define HAL_LED_KEYPAD 160        /* keypad ids 0..159 */
 #define HAL_LED_PAD_ROWS 8
 #define HAL_LED_PAD_COLS 20
 

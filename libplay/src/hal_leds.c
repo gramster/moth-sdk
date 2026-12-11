@@ -10,11 +10,13 @@
  *
  * hal_ws2812_frame() owns the wire transport (0x07/0x3F bit expansion).  This
  * file maps pad/button positions to chain indices and holds the RGB frame.
- * Every keypad id 0..159 owns two consecutive LEDs, 2*id and 2*id+1.  The
+ * K66 and RT keypad ids 0..159 own two consecutive wire slots, 2*id and
+ * 2*id+1. Play+ uses one wire slot per keypad id. The
  * 160 pads are an 8-row x 20-column grid numbered row-major: pad = row*20 + col.
  * Columns 0..15 are the main block and columns 16..19 are the four rightmost
- * pads of the same row (ids 16..19, 36..39, ..., 156..159).  LEDs 320/321 are
- * the encoder-push/no-key pair.  The six mux buttons have no WS2812 index.
+ * pads of the same row (ids 16..19, 36..39, ..., 156..159). The final slot
+ * (320/321 on K66 and RT, 160 on Play+) is not a keypad pad. The six mux
+ * buttons have no WS2812 index.
  */
 #include "play_hal.h"
 #include "hal_leds.h"
@@ -49,8 +51,12 @@ void hal_leds_set_index(int index, uint8_t r, uint8_t g, uint8_t b)
 void hal_leds_set_keypad(int id, uint8_t r, uint8_t g, uint8_t b)
 {
     if (id < 0 || id >= HAL_LED_KEYPAD) return;
+#if defined(LIBPLAY_BOARD_PLUS)
+    hal_leds_set_index(id, r, g, b);
+#else
     hal_leds_set_index(id * 2, r, g, b);
     hal_leds_set_index(id * 2 + 1, r, g, b);
+#endif
 }
 
 int hal_leds_pad_index(int row, int col)
@@ -69,8 +75,7 @@ void hal_leds_set_pad(int row, int col, uint8_t r, uint8_t g, uint8_t b)
 
 void hal_leds_set_button(int id, uint8_t r, uint8_t g, uint8_t b)
 {
-    /* The six mux buttons have no WS2812 index; the chain is 160 keypad
-     * pairs (0..319) + the no-key pair (320/321). */
+    /* The six mux buttons have no LED slot in either frame format. */
     (void)id; (void)r; (void)g; (void)b;
 }
 

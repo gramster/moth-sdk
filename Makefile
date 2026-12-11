@@ -140,6 +140,16 @@ $(eval $(call HOST_TEST,knob-test,tests/knobs/test_knobs.c libplay/src/hal_knobs
 $(eval $(call HOST_TEST,knob15-test,tests/knobs/test_knobs15.c libplay/src/hal_knobs15.c libplay/src/hal_knobs_map.c libplay/src/encoder_core.c))
 $(eval $(call HOST_TEST,touch-test,tests/touch/test_touch.c libplay/src/hal_touch.c libplay/src/hal_knobs_map.c))
 $(eval $(call HOST_TEST,led-test,tests/leds/test_leds.c libplay/src/hal_leds.c libplay/src/hal_keypad_map.c))
+build/led-test-rt: tests/leds/test_leds.c libplay/src/hal_leds.c libplay/include/hal_leds.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_RT $< libplay/src/hal_leds.c -o $@
+led-test-rt: build/led-test-rt
+	./build/led-test-rt
+build/led-test-plus: tests/leds/test_leds.c libplay/src/hal_leds.c libplay/include/hal_leds.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_PLUS $< libplay/src/hal_leds.c -o $@
+led-test-plus: build/led-test-plus
+	./build/led-test-plus
 build/custom-font-test: tests/ui/test_custom_font.c libplay/src/hal_ui_font.c
 	@mkdir -p $(dir $@)
 	$(HOST) $^ -o $@
@@ -203,7 +213,7 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: board-test midi-test midi-sync-test audio-out-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test ui-test \
+test: board-test midi-test midi-sync-test audio-out-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:
@@ -238,7 +248,7 @@ clean:
 .PHONY: all libplay hello hello-midi selftest audio-sine \
         hello-image selftest-image audio-sine-image images \
         ui-fonts font-test midi-test encoder-test knob-test knob15-test touch-test \
-        led-test ui-test custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test test clean \
+        led-test led-test-rt led-test-plus ui-test custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test test clean \
         sim sim-test sim-golden sim-watch sim-upload-test sim-font-bind flash flash-dry flash-verify flash-permissions
 
 # Emulator-only Cortex-M7 startup probes. These do not use the K66 drivers.
