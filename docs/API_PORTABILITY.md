@@ -32,7 +32,11 @@ other IRQ IDs require their handler to call `hal_irq_cost_add()`.
 | K66 pin guard | `pin_claim()` | K66 only. M7 pin ownership is handled inside its board drivers. |
 
 Other public headers contain board-specific facilities (`hal_flash_k66.h`,
-`hal_semc_imx.h`, etc.). Applications should build the source manifest for
+`hal_lmem.h`, `hal_semc_imx.h`, etc.). The K66 flash and LMEM headers reject
+M7 builds; K66 retained diagnostics and USB vendor injection calls are hidden
+from M7 builds. `hal_ui_fonts_init()` is supplied by the optional
+`libplay/src/ui_fonts.c` plus its generated font assets, not by the base M7
+source manifest. Applications should build the source manifest for
 their target and link a minimal use of each needed API before depending on it.
 The remaining cross-board SDK work is to fill missing services where
 applications need them. This inventory is a link-surface audit, not a physical

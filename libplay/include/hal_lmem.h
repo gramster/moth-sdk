@@ -16,6 +16,10 @@
  */
 #pragma once
 
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+#error "hal_lmem.h describes K66 LMEM, not the M7 cache"
+#endif
+
 #include <stdint.h>
 
 #define HAL_LMEM_PSCCR_ADDR   0xE0083000u

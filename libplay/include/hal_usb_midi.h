@@ -39,4 +39,6 @@ void hal_usb_midi_debug(uint32_t out[6]);
 void hal_usb_midi_debug2(uint32_t out[8]);   /* EP3 buffer state (BUG_HUNT 42) */
 /* Host command inject (EP0 vendor request 0x4E, see hal_debug.h): pops one
  * queued (wValue, wIndex) pair; 0 when the ring is empty. */
+#if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
 int hal_usb_inject_pop(uint16_t *value, uint16_t *index);
+#endif

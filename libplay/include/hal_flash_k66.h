@@ -1,6 +1,10 @@
 #ifndef LIBPLAY_HAL_FLASH_K66_H
 #define LIBPLAY_HAL_FLASH_K66_H
 
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+#error "hal_flash_k66.h is only for K66 Play"
+#endif
+
 #include <stdint.h>
 
 /* MK66 Play application region. The bootloader above this window is untouched. */
