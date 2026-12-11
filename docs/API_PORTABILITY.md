@@ -12,7 +12,8 @@ Play+ source manifests are the same, selected by board define.
 The current application-facing path includes `hal_board_info()`, initialization,
 panel events, keypad, encoder and knobs, LED frames, EVE command/display and
 RAM_G readback, SD block I/O and FAT32, float stereo audio output, DIN MIDI,
-and the parsed USB MIDI port. EVE snapshot control/read calls now link on all
+and the parsed USB MIDI port. Resumable CMD24 and CMD25 write calls link on
+all three boards. EVE snapshot control/read calls also link on all
 three boards. PlayEmu checks command submission, completion and read bounds,
 but does not rasterize `CMD_SNAPSHOT` into RAM_G; captured pixels require
 hardware verification. Other M7 implementations are tested in PlayEmu QEMU;
@@ -25,7 +26,6 @@ other IRQ IDs require their handler to call `hal_irq_cost_add()`.
 
 | Area | Calls | Status |
 | --- | --- | --- |
-| SD multi-block write scheduling | `hal_sd_write_multi_{start,step,abort}` | K66 only. M7 now has a resumable single-block CMD24 path in addition to synchronous writes; CMD25 sessions and ACMD23 pre-erase are not yet implemented. |
 | K66 startup/fault diagnostics | `hal_boot_{stage,heartbeat,fault}`, `hal_panic()`, `hal_clock_{init,app_init}()`, `hal_sdram_init()` | K66 only. M7 startup owns its clock and SEMC sequence; applications call `hal_init()`. |
 | K66 USB helpers | `hal_usb_midi_send()`, `hal_usb_set_midi_sink()` | Use `midi_port.h` for the portable parsed USB MIDI path. M7 USB controller APIs differ internally. |
 | Legacy video helpers | `hal_video_{display_rects,display_test,present_rgb565,frames}`, `hal_video_test_colour()` | K66 only. Use EVE command/display APIs for portable UI. |

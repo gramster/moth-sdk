@@ -356,10 +356,10 @@ int  hal_sd_read_block(uint32_t block, void *dst);
 int  hal_sd_read_blocks(uint32_t block, void *dst, uint32_t count);
 int  hal_sd_write_block(uint32_t block, const void *src);
 
-/* K66 resumable multi-block write: CMD25 with ACMD23 pre-erase. Start once,
- * then call step() with the next block until it returns 0.  A step spends
- * at most `budget_us` on the FIFO/card-busy waits. */
-#if HAL_HAS_K66_LEGACY_API
+/* Resumable multi-block write: CMD25 with optional ACMD23 pre-erase. Start
+ * once, then call step() with the block at m->index. A step returns 1 when
+ * its budget runs out or the next block is needed, 0 after the final block,
+ * and -1 on error. Abort makes the card unavailable until reinitialized. */
 typedef struct {
     uint32_t block, count, index, words;
     uint32_t started_us;
@@ -371,7 +371,6 @@ int  hal_sd_write_multi_start(hal_sd_multi_t *m, uint32_t block,
 int  hal_sd_write_multi_step(hal_sd_multi_t *m, const void *block_src,
                              uint32_t budget_us);
 void hal_sd_write_multi_abort(hal_sd_multi_t *m);
-#endif
 
 /* Resumable single-block CMD24 write.  start() issues
  * the command; step() fills/polls with the caller's budget and returns busy

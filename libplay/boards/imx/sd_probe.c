@@ -7,6 +7,8 @@
 #include "play_hal.h"
 
 static uint8_t block[512];
+static uint8_t blocks[1024];
+extern volatile uint32_t hal_sd_multi_use_acmd23, hal_sd_multi_use_ac12;
 
 int main(void)
 {
@@ -94,6 +96,85 @@ int main(void)
             marker[4] = 0x93u;
             for (;;) { }
         }
+    for (unsigned i = 0; i < sizeof blocks; i++)
+        blocks[i] = (uint8_t)(i ^ (i >> 8) ^ 0x6du);
+    hal_sd_multi_t multi;
+    if (hal_sd_write_multi_start(&multi, 100003u, 2u) != 0) {
+        marker[4] = 0xa0u;
+        marker[5] = hal_sd_last_fail.code;
+        marker[6] = hal_sd_last_fail.irqstat;
+        marker[7] = hal_sd_last_fail.sub;
+        for (;;) { }
+    }
+    deadline = hal_micros() + 1000000u;
+    yields = 0u;
+    do {
+        result = hal_sd_write_multi_step(&multi,
+                 blocks + multi.index * 512u, 100u);
+        if (result == 1) yields++;
+    } while (result == 1 && hal_micros() < deadline);
+    if (result != 0 || multi.active || multi.index != 2u ||
+        hal_sd_writes != 4u || !yields || hal_sd_sync() != 0) {
+        marker[4] = 0xa1u;
+        marker[5] = hal_sd_last_fail.code;
+        marker[6] = hal_sd_last_fail.irqstat;
+        marker[8] = multi.index;
+        for (;;) { }
+    }
+    for (unsigned sector = 0u; sector < 2u; sector++) {
+        if (hal_sd_read_block(100003u + sector, block) != 0) {
+            marker[4] = 0xa2u;
+            for (;;) { }
+        }
+        for (unsigned i = 0u; i < sizeof block; i++)
+            if (block[i] != blocks[sector * 512u + i]) {
+                marker[4] = 0xa3u;
+                for (;;) { }
+            }
+    }
+    hal_sd_multi_use_acmd23 = 0u;
+    hal_sd_multi_use_ac12 = 0u;
+    if (hal_sd_write_multi_start(&multi, 100005u, 2u) != 0) {
+        marker[4] = 0xa4u;
+        for (;;) { }
+    }
+    deadline = hal_micros() + 1000000u;
+    do {
+        result = hal_sd_write_multi_step(&multi,
+                 blocks + multi.index * 512u, 100u);
+    } while (result == 1 && hal_micros() < deadline);
+    if (result != 0 || multi.active || multi.index != 2u ||
+        hal_sd_writes != 6u || hal_sd_sync() != 0) {
+        marker[4] = 0xa5u;
+        marker[5] = hal_sd_last_fail.code;
+        marker[6] = hal_sd_last_fail.irqstat;
+        marker[8] = multi.index;
+        for (;;) { }
+    }
+    for (unsigned sector = 0u; sector < 2u; sector++) {
+        if (hal_sd_read_block(100005u + sector, block) != 0) {
+            marker[4] = 0xa6u;
+            for (;;) { }
+        }
+        for (unsigned i = 0u; i < sizeof block; i++)
+            if (block[i] != blocks[sector * 512u + i]) {
+                marker[4] = 0xa7u;
+                for (;;) { }
+            }
+    }
+    hal_sd_multi_use_acmd23 = hal_sd_multi_use_ac12 = 1u;
+    if (hal_sd_write_multi_start(&multi, 100007u, 2u) != 0) {
+        marker[4] = 0xa8u;
+        for (;;) { }
+    }
+    hal_sd_write_multi_abort(&multi);
+    if (multi.active || hal_sd_ready() || hal_sd_init() != 0 ||
+        hal_sd_read_block(0u, block) != 0 ||
+        block[510] != 0x55u || block[511] != 0xaau) {
+        marker[4] = 0xa9u;
+        marker[5] = hal_sd_last_fail.code;
+        for (;;) { }
+    }
     if (hal_sd_write_block_start(&write, 100002u, block, 500u) != 0) {
         marker[4] = 0x95u;
         for (;;) { }

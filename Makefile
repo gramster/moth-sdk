@@ -636,8 +636,9 @@ build/sd-probes/probe-plus.elf: $(IMX_SD_SRC) libplay/boards/imx/probe.ld
 	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
 		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SD_SRC) -lgcc -o $@
+# The probe copies initialized ACMD23/AC12 defaults from flash at reset.
 build/sd-probes/probe-%.bin: build/sd-probes/probe-%.elf
-	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
 sd-probes: build/sd-probes/probe-rt.bin build/sd-probes/probe-plus.bin
 .PHONY: sd-probes
 sd-probes-emulator-test: sd-probes

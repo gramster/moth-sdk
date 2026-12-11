@@ -1047,11 +1047,11 @@ int hal_sd_write_multi_start(hal_sd_multi_t *m, uint32_t block, uint32_t count)
     SDHC->SDHC_IRQSTAT = 0xFFFFFFFFu;
 
     uint32_t arg = card_sdhc ? block : block * 512u;
-    if (cmd(55, card_rca, RSP_R1, 0) == 0xDEADu)
-        return -1;
-    hal_sd_dbg[8] = last_rsp[0];
-    hal_sd_dbg[9] = hal_debug_sd[10];
     if (hal_sd_multi_use_acmd23) {
+        if (cmd(55, card_rca, RSP_R1, 0) == 0xDEADu)
+            return -1;
+        hal_sd_dbg[8] = last_rsp[0];
+        hal_sd_dbg[9] = hal_debug_sd[10];
         /* SET_WR_BLK_ERASE_COUNT lets the card erase the whole run before the
          * first data block, so the per-block busy inside the run is short. */
         if (cmd(23, count, RSP_R1, 0) == 0xDEADu)
@@ -1059,6 +1059,8 @@ int hal_sd_write_multi_start(hal_sd_multi_t *m, uint32_t block, uint32_t count)
         hal_sd_dbg[10] = last_rsp[0];
         hal_sd_dbg[11] = hal_debug_sd[10];
     } else {
+        hal_sd_dbg[8] = 0xFFFFFFFFu;    /* no CMD55 prefix */
+        hal_sd_dbg[9] = 0u;
         hal_sd_dbg[10] = 0xFFFFFFFFu;   /* skipped */
         hal_sd_dbg[11] = 0;
     }
