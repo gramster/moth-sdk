@@ -3,7 +3,6 @@
 # Button hardware backend is still being ported.
 LP_IMX_COMMON_SRC := \
     libplay/src/audio_out_core.c \
-    libplay/src/fw_image_k66.c \
     libplay/src/hal_fw_update.c \
     libplay/src/encoder_core.c \
     libplay/src/fat32.c \
