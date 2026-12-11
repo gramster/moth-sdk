@@ -23,6 +23,20 @@ board_vectors:
 .type Reset_Handler,%function
 .thumb_func
 Reset_Handler:
+    cpsid i
+    /* Match the production app's 128K ITCM / 256K DTCM / 128K OCRAM
+     * FlexRAM split before copying data or using the stack. */
+    ldr r0, =0x400ac044
+    ldr r1, =0xaaaaff55
+    str r1, [r0]
+    ldr r0, =0x400ac040
+    ldr r1, [r0]
+    orr r1, r1, #4
+    str r1, [r0]
+    dsb
+    isb
+    ldr r0, =_stack_top
+    msr msp, r0
     ldr r0, =0xe000ed08
     ldr r1, =board_vectors
     str r1, [r0]
@@ -53,6 +67,7 @@ Reset_Handler:
     str r3, [r1], #4
     b 3b
 4:
+    cpsie i
     bl main
 5:
     b 5b
