@@ -11,6 +11,9 @@ now records the distinct K66, original Play RT, and Play+ application origins
 and external RAM banks; see `libplay/include/hal_board.h`. RT and Play+ hardware
 backends, image packaging, and hardware verification remain in progress. The
 board profile does not make a K66 firmware image portable to an RT board.
+For M7 application builds, `libplay/boards/imx/app_sources.mk` also exports
+the Cortex-M7 flags, board defines, application origins and flash windows.
+Applications can include that manifest instead of repeating those values.
 
 Applications can use `hal_fw_update.h` for board-selected firmware staging and
 installation. The application supplies SD file discovery, a staging buffer and

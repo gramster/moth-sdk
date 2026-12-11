@@ -11,6 +11,7 @@
 LIBPLAY_DIR := .
 LPB         := build
 include libplay/app.mk
+include libplay/boards/imx/app_sources.mk
 
 FLASH_PYTHON ?= $(PYTHON)
 
@@ -274,21 +275,21 @@ clean:
 IMX_CROSS ?= $(CROSS)
 IMX_CC := $(IMX_CROSS)gcc
 IMX_OBJCOPY := $(IMX_CROSS)objcopy
-IMX_FLAGS := -mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard \
+IMX_FLAGS := $(LP_IMX_CPUFLAGS) \
              -Os -ffreestanding -fno-builtin -Wall -Wextra -Werror \
              -Ilibplay/include
 build/probe-rt.elf: libplay/boards/imx/startup.S libplay/boards/imx/probe.c \
                     libplay/boards/imx/probe.ld libplay/src/hal_board.c
 	@mkdir -p build
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $< libplay/boards/imx/probe.c \
 		libplay/src/hal_board.c -lgcc -o $@
 build/probe-plus.elf: libplay/boards/imx/startup.S libplay/boards/imx/probe.c \
                       libplay/boards/imx/probe.ld libplay/src/hal_board.c
 	@mkdir -p build
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $< libplay/boards/imx/probe.c \
 		libplay/src/hal_board.c -lgcc -o $@
 build/probe-%.bin: build/probe-%.elf
@@ -305,13 +306,13 @@ IMX_USB_SRC := libplay/boards/imx/startup.S \
                libplay/src/midi.c
 build/usb-probes/probe-rt.elf: $(IMX_USB_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_USB_SRC) -lc -lgcc -o $@
 build/usb-probes/probe-plus.elf: $(IMX_USB_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_USB_SRC) -lc -lgcc -o $@
 build/usb-probes/probe-%.bin: build/usb-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -333,12 +334,12 @@ IMX_KEYPAD_SRC := libplay/boards/imx/startup.S \
                   libplay/boards/imx/hal_encoder_imx.c \
                   libplay/src/hal_board.c libplay/src/hal_keypad_map.c
 build/keypad-probe-rt.elf: $(IMX_KEYPAD_SRC) libplay/boards/imx/probe.ld
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_KEYPAD_SRC) -lgcc -o $@
 build/keypad-probe-plus.elf: $(IMX_KEYPAD_SRC) libplay/boards/imx/probe.ld
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_KEYPAD_SRC) -lgcc -o $@
 build/keypad-probe-%.bin: build/keypad-probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
@@ -356,13 +357,13 @@ IMX_TIME_SRC := libplay/boards/imx/startup.S \
                 libplay/boards/imx/hal_time_imx.c libplay/src/hal_board.c
 build/time-probes/probe-rt.elf: $(IMX_TIME_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_TIME_SRC) -lgcc -o $@
 build/time-probes/probe-plus.elf: $(IMX_TIME_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_TIME_SRC) -lgcc -o $@
 build/time-probes/probe-%.bin: build/time-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -380,13 +381,13 @@ IMX_CLOCK_SRC := libplay/boards/imx/startup.S \
                  libplay/boards/imx/hal_clock_imx.c libplay/src/hal_board.c
 build/clock-probes/probe-rt.elf: $(IMX_CLOCK_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_CLOCK_SRC) -lgcc -o $@
 build/clock-probes/probe-plus.elf: $(IMX_CLOCK_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_CLOCK_SRC) -lgcc -o $@
 build/clock-probes/probe-%.bin: build/clock-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -406,13 +407,13 @@ IMX_SYSTICK_SRC := libplay/boards/imx/startup.S \
                    libplay/src/hal_board.c
 build/systick-probes/probe-rt.elf: $(IMX_SYSTICK_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SYSTICK_SRC) -lgcc -o $@
 build/systick-probes/probe-plus.elf: $(IMX_SYSTICK_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SYSTICK_SRC) -lgcc -o $@
 build/systick-probes/probe-%.bin: build/systick-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -433,13 +434,13 @@ IMX_LED_SRC := libplay/boards/imx/startup.S \
                libplay/src/hal_leds.c libplay/src/hal_board.c
 build/led-probes/probe-rt.elf: $(IMX_LED_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_LED_SRC) -lgcc -o $@
 build/led-probes/probe-plus.elf: $(IMX_LED_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_LED_SRC) -lgcc -o $@
 build/led-probes/probe-%.bin: build/led-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
@@ -463,13 +464,13 @@ IMX_EVE_SRC := libplay/boards/imx/startup.S \
                libplay/boards/imx/hal_led_frame_imx.c libplay/src/hal_board.c
 build/eve-probes/probe-rt.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -ffunction-sections -fdata-sections -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) -ffunction-sections -fdata-sections $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_EVE_SRC) -lgcc -o $@
 build/eve-probes/probe-plus.elf: $(IMX_EVE_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -ffunction-sections -fdata-sections -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) -ffunction-sections -fdata-sections $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_EVE_SRC) -lgcc -o $@
 build/eve-probes/probe-%.bin: build/eve-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
@@ -488,13 +489,13 @@ IMX_EXCEPTION_SRC := libplay/boards/imx/startup.S \
                      libplay/src/hal_board.c
 build/exception-probes/probe-rt.elf: $(IMX_EXCEPTION_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_EXCEPTION_SRC) -lgcc -o $@
 build/exception-probes/probe-plus.elf: $(IMX_EXCEPTION_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_EXCEPTION_SRC) -lgcc -o $@
 build/exception-probes/probe-%.bin: build/exception-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -516,13 +517,13 @@ IMX_MIDI_SRC := libplay/boards/imx/startup.S \
                 libplay/src/midi.c libplay/src/hal_board.c
 build/midi-probes/probe-rt.elf: $(IMX_MIDI_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_MIDI_SRC) -lc -lgcc -o $@
 build/midi-probes/probe-plus.elf: $(IMX_MIDI_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_MIDI_SRC) -lc -lgcc -o $@
 build/midi-probes/probe-%.bin: build/midi-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -541,13 +542,13 @@ IMX_CODEC_SRC := libplay/boards/imx/startup.S \
                  libplay/src/hal_board.c
 build/codec-probes/probe-rt.elf: $(IMX_CODEC_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_CODEC_SRC) -lgcc -o $@
 build/codec-probes/probe-plus.elf: $(IMX_CODEC_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_CODEC_SRC) -lgcc -o $@
 build/codec-probes/probe-%.bin: build/codec-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -573,13 +574,13 @@ IMX_AUDIO_SRC := libplay/boards/imx/startup.S \
                  libplay/src/hal_board.c
 build/audio-probes/probe-rt.elf: $(IMX_AUDIO_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_AUDIO_SRC) -lm -lc -lgcc -o $@
 build/audio-probes/probe-plus.elf: $(IMX_AUDIO_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_AUDIO_SRC) -lm -lc -lgcc -o $@
 build/audio-probes/probe-%.bin: build/audio-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -599,13 +600,13 @@ IMX_SAI_SRC := libplay/boards/imx/startup.S \
                libplay/src/hal_board.c
 build/sai-probes/probe-rt.elf: $(IMX_SAI_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SAI_SRC) -lgcc -o $@
 build/sai-probes/probe-plus.elf: $(IMX_SAI_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SAI_SRC) -lgcc -o $@
 build/sai-probes/probe-%.bin: build/sai-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
@@ -625,13 +626,13 @@ IMX_SD_SRC := libplay/boards/imx/startup.S \
               libplay/boards/imx/hal_sd_imx.c libplay/src/hal_board.c
 build/sd-probes/probe-rt.elf: $(IMX_SD_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_RT_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SD_SRC) -lgcc -o $@
 build/sd-probes/probe-plus.elf: $(IMX_SD_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
-	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
-		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_PLUS_CFLAGS) -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=$(LP_IMX_PLUS_APP_ORIGIN) \
 		-T libplay/boards/imx/probe.ld $(IMX_SD_SRC) -lgcc -o $@
 build/sd-probes/probe-%.bin: build/sd-probes/probe-%.elf
 	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@

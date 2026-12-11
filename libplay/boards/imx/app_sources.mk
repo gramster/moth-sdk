@@ -1,6 +1,15 @@
 # Portable libplay services and RT1062 board backends suitable for application
 # links. Applications supply their own source files, linker layout and policy.
-# Button hardware backend is still being ported.
+# Board image origins and limits live here so applications select a board
+# without duplicating its hardware contract in their own build rules.
+LP_IMX_CPUFLAGS := -mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard
+LP_IMX_RT_CFLAGS := -DLIBPLAY_BOARD_RT
+LP_IMX_PLUS_CFLAGS := -DLIBPLAY_BOARD_PLUS
+LP_IMX_RT_APP_ORIGIN := 0x60020000
+LP_IMX_RT_FLASH_LENGTH := 0x1e0000
+LP_IMX_PLUS_APP_ORIGIN := 0x60030000
+LP_IMX_PLUS_FLASH_LENGTH := 0x1d0000
+
 LP_IMX_COMMON_SRC := \
     libplay/src/audio_out_core.c \
     libplay/src/hal_fw_update.c \
