@@ -272,3 +272,26 @@ board-probes-emulator-test: board-probes
 	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
 	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU)
 .PHONY: board-probes-emulator-test
+
+# Emulator-only LPI2C/TCA8418 probe: checks both Play RT and Play+ buses.
+IMX_KEYPAD_SRC := libplay/boards/imx/startup.S \
+                  libplay/boards/imx/keypad_probe.c \
+                  libplay/boards/imx/hal_i2c_imx.c \
+                  libplay/boards/imx/hal_keypad_imx.c \
+                  libplay/src/hal_board.c libplay/src/hal_keypad_map.c
+build/keypad-probe-rt.elf: $(IMX_KEYPAD_SRC) libplay/boards/imx/probe.ld
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_KEYPAD_SRC) -lgcc -o $@
+build/keypad-probe-plus.elf: $(IMX_KEYPAD_SRC) libplay/boards/imx/probe.ld
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_KEYPAD_SRC) -lgcc -o $@
+build/keypad-probe-%.bin: build/keypad-probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -j .data -O binary --gap-fill 0xFF $< $@
+keypad-probes: build/keypad-probe-rt.bin build/keypad-probe-plus.bin
+.PHONY: keypad-probes
+keypad-probes-emulator-test: keypad-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_keypad_probes.py --qemu $(PLAYEMU_QEMU)
+.PHONY: keypad-probes-emulator-test

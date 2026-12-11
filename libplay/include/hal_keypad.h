@@ -2,10 +2,9 @@
 #pragma once
 #include <stdint.h>
 
-/* TCA8418 keypad driver.  The two chips are at 0x34 on I2C0 (left) and
- * I2C2 (right); their open-drain INT outputs are PE26/PE27, active low.
- * The PORTE falling-edge interrupt only sets a flag: the main loop calls
- * hal_keypad_poll(), which drains the FIFO with a hard 1 ms budget. */
+/* TCA8418 keypad driver. The chips share address 0x34 on separate buses.
+ * Logical buses 0/2 are K66 I2C0/I2C2 or RT/Plus LPI2C1/LPI2C2.
+ * K66 uses PE26/PE27 interrupts; RT/Plus polls both buses. */
 void hal_keypad_init(void);
 int  hal_keypad_poll(void);   /* number of pad events pushed */
 

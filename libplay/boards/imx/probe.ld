@@ -15,6 +15,10 @@ SECTIONS {
         *(.rodata*)
         . = ALIGN(4);
     } > FLASH
+    /* Reserve a DTCM mailbox for emulator boot observations. */
+    .mailbox ORIGIN(DTCM) (NOLOAD) : ALIGN(4) {
+        . = . + 0x40;
+    } > DTCM
     _sidata = LOADADDR(.data);
     .data : ALIGN(4) {
         _sdata = .;
