@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /* Cortex-M7 entry for the Moth RT/Play+ memory contract. board_memory_init
- * must make the two SEMC banks accessible before .sdram_bss is cleared. */
+ * must return zero only after both SEMC banks are accessible. */
 .syntax unified
 .cpu cortex-m7
 .thumb
@@ -55,6 +55,11 @@ Reset_Handler:
     isb
 
     bl board_memory_init
+    cbz r0, 1f
+    ldr r1, =0x20000030
+    str r0, [r1] /* startup failure marker in reserved DTCM mailbox */
+0:  b 0b
+1:
     ldr r0, =_ssdram_bss
     ldr r1, =_esdram_bss
     bl zero_words
