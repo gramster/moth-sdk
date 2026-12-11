@@ -22,7 +22,7 @@ def reply(proc, command):
             return msg["return"]
 
 
-def check(qemu, machine, image, board_id, app_origin):
+def check(qemu, machine, image, board_id, app_origin, extra=None):
     cmd = [str(qemu), "-M", machine, "-display", "none", "-serial", "none",
            "-monitor", "none", "-qmp", "stdio", "-kernel", str(image)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -36,6 +36,7 @@ def check(qemu, machine, image, board_id, app_origin):
         while time.monotonic() < deadline:
             result = reply(proc, {"execute": "human-monitor-command",
                                   "arguments": {"command-line":
+                                                "xp /5wx 0x20000000" if extra is not None else
                                                 "xp /4wx 0x20000000"}})
             words = re.findall(r"0x[0-9a-fA-F]{8}", result)
             if len(words) >= 4 and int(words[0], 16) == 0x4D4F5448:
@@ -43,6 +44,9 @@ def check(qemu, machine, image, board_id, app_origin):
                 expected = [0x4D4F5448, board_id, app_origin, 0x80000000]
                 if actual != expected:
                     raise RuntimeError(f"{machine}: {actual!r} != {expected!r}")
+                if extra is not None:
+                    if len(words) < 5 or int(words[4], 16) != extra:
+                        raise RuntimeError(f"{machine}: extra marker != {extra}")
                 print(f"{machine}: reset executed at 0x{app_origin:08x}; "
                       f"board marker {board_id} in DTCM")
                 return
@@ -60,12 +64,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--qemu", type=Path, required=True)
     parser.add_argument("--images", type=Path, default=Path("build"))
+    parser.add_argument("--extra", type=int, help="expected fifth marker word")
     args = parser.parse_args()
     for machine, suffix, board_id, origin in (
             ("play-rt", "rt", 2, 0x60020000),
             ("play-plus", "plus", 3, 0x60030000)):
         check(args.qemu.resolve(), machine,
-              (args.images / f"probe-{suffix}.bin").resolve(), board_id, origin)
+              (args.images / f"probe-{suffix}.bin").resolve(), board_id, origin,
+              args.extra)
 
 
 if __name__ == "__main__":
