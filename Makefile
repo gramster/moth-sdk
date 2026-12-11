@@ -120,6 +120,7 @@ endef
 $(eval $(call HOST_TEST,midi-test,tests/midi/test_midi.c libplay/src/midi.c))
 $(eval $(call HOST_TEST,midi-sync-test,tests/midi/test_sync.c libplay/src/midi_sync_core.c))
 $(eval $(call HOST_TEST,audio-out-test,tests/audio/test_output.c libplay/src/audio_out_core.c))
+$(eval $(call HOST_TEST,sgtl5000-test,tests/audio/test_sgtl5000.c libplay/src/hal_sgtl5000.c))
 $(eval $(call HOST_TEST,sample-wav-test,tests/sample/test_sample.c libplay/src/sample_wav.c))
 build/board-test-k66: tests/test_board.c libplay/src/hal_board.c libplay/include/hal_board.h
 	@mkdir -p $(dir $@)
@@ -218,7 +219,7 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: board-test midi-test midi-sync-test audio-out-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
+test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:
@@ -494,6 +495,32 @@ midi-probes-emulator-test: midi-probes
 	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
 	$(PYTHON) tools/check_midi_probes.py --qemu $(PLAYEMU_QEMU)
 .PHONY: midi-probes-emulator-test
+
+# SGTL5000 register setup through the public SDK I2C API.
+IMX_CODEC_SRC := libplay/boards/imx/startup.S \
+                 libplay/boards/imx/codec_probe.c \
+                 libplay/boards/imx/hal_i2c_imx.c \
+                 libplay/src/hal_sgtl5000.c \
+                 libplay/src/hal_board.c
+build/codec-probes/probe-rt.elf: $(IMX_CODEC_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_CODEC_SRC) -lgcc -o $@
+build/codec-probes/probe-plus.elf: $(IMX_CODEC_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_CODEC_SRC) -lgcc -o $@
+build/codec-probes/probe-%.bin: build/codec-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+codec-probes: build/codec-probes/probe-rt.bin build/codec-probes/probe-plus.bin
+.PHONY: codec-probes
+codec-probes-emulator-test: codec-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/codec-probes --extra 1129268293
+.PHONY: codec-probes-emulator-test
 
 # USDHC1 single-block read/write and card sync through the public SD API.
 IMX_SD_SRC := libplay/boards/imx/startup.S \

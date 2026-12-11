@@ -2,10 +2,9 @@
 #pragma once
 #include <stdint.h>
 
-/* Polled I2C master for the two TCA8418 keypads.
- * bus 0 = I2C0 (PTD8 SCL / PTD9 SDA)
- * bus 2 = I2C2 (PTA14 SCL / PTA11 SDA)
- * Both buses run at 400 kHz (F=0x22 from the 90 MHz bus clock). */
+/* Polled I2C master for Play-family keypads and SGTL5000.
+ * Logical bus 0 maps to K66 I2C0 / i.MX LPI2C1; bus 2 maps to
+ * K66 I2C2 / i.MX LPI2C2. Clock rate is board specific. */
 void hal_i2c_init(void);
 int  hal_i2c_read_reg(uint8_t bus, uint8_t addr7, uint8_t reg, uint8_t *val);
 int  hal_i2c_write_reg(uint8_t bus, uint8_t addr7, uint8_t reg, uint8_t val);

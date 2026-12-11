@@ -40,7 +40,8 @@ LP_SRC := libplay/src/startup.c libplay/src/hal_board.c libplay/src/hal_clock.c 
           libplay/src/hal_diagnostics_k66.c \
           libplay/src/hal_sdram.c libplay/src/hal_pins.c libplay/src/hal_input.c \
           libplay/src/hal_ws2812.c libplay/src/hal_audio.c \
-          libplay/src/audio_out_core.c libplay/src/hal_i2c.c libplay/src/hal_keypad.c \
+          libplay/src/audio_out_core.c libplay/src/hal_sgtl5000.c \
+          libplay/src/hal_i2c.c libplay/src/hal_keypad.c \
           libplay/src/hal_keypad_map.c libplay/src/hal_buttons_mux.c \
           libplay/src/hal_usb.c libplay/src/hal_sd.c libplay/src/hal_display.c \
           libplay/src/hal_video.c libplay/src/hal_eve_cmd.c \
