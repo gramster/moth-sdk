@@ -60,6 +60,8 @@ before initializing application data. The linker definitions enforce the
 corresponding TCM bounds;
 the separate fixed 512 KiB OCRAM remains available at `0x20200000`. Moth's
 QEMU integration checks the FlexRAM register writes and linker stack top.
+The vector table reserves IRQs 0..175, covering the RT1062's named sources
+through IRQ 173, and places reset code at application offset `0x300`.
 
 `tools/make_m7_image.py` emits a single-stream Intel HEX candidate. For
 example, run `python3 tools/make_m7_image.py --board plus --elf app.elf --input app.bin --output app-offline.ppf`. It

@@ -15,7 +15,10 @@ board_vectors:
     .word Default_Handler
     .endr
     .word SysTick_Handler
-    .rept 240
+    /* IRQ 0..175 covers the RT1062's named sources through IRQ 173. The
+     * SDK currently uses only through IRQ 122. Keep reset code inside the
+     * stock application's first 1 KiB instead of reserving 240 IRQs. */
+    .rept 176
     .word Default_Handler
     .endr
 
