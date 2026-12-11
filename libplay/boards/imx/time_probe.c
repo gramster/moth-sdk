@@ -19,13 +19,18 @@ int main(void)
     uint32_t rate = hal_time_imx_calibrate_cycles_per_us();
     uint64_t after = hal_micros();
     uint32_t millis = hal_millis();
+    volatile uint32_t *cycles = (volatile uint32_t *)0xe0001004u;
+    *cycles = 0u;
+    uint32_t reset_cycles = *cycles;
     marker[5] = rate;
     marker[6] = (uint32_t)before;
     marker[7] = (uint32_t)after;
     marker[8] = millis;
+    marker[9] = reset_cycles;
     marker[4] = rate >= 594u && rate <= 606u &&
                 after >= before + 10000u &&
                 millis >= 10u &&
-                hal_time_imx_cycles_per_us() == rate ? 600u : 0u;
+                hal_time_imx_cycles_per_us() == rate &&
+                reset_cycles < 60000u ? 600u : 0u;
     for (;;) { }
 }
