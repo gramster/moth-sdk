@@ -78,10 +78,11 @@ int hal_irq_priority_count(void);
 int hal_irq_priority_set(hal_irq_prio_id id, uint8_t priority);
 int hal_irq_priority_get(hal_irq_prio_id id, uint8_t *priority);
 void hal_irq_priority_init(void);
+void hal_pendsv_request(void);
 
 /* ---- system exceptions ---------------------------------------------------
- * The app vector table is copied to RAM at 0x1FFF0600 (VTOR), so a
- * handler can be changed at run time.  Index 1 (Reset) is not writable. */
+ * The active vector table is writable (K66 SRAM or M7 DTCM) after the
+ * first handler installation. Index 1 (Reset) is not writable. */
 typedef enum {
     HAL_EXC_NMI        = 2,
     HAL_EXC_HARDFAULT  = 3,

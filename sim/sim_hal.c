@@ -23,6 +23,8 @@
 #include "hal_leds.h"
 #include "hal_touch.h"
 
+void hal_pendsv_request(void) { }
+
 #include <fcntl.h>
 #include <stdatomic.h>
 #include <stdio.h>

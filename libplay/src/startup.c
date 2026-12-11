@@ -261,6 +261,11 @@ void (*hal_get_exception_handler(hal_exception exc))(void)
     return (void (*)(void))RAM_VECTOR[n];
 }
 
+void hal_pendsv_request(void)
+{
+    SystemControl->SCB_ICSR = 1u << 28;
+}
+
 __attribute__((section(".vector_table")))
 const uint32_t vector_table[] = {
     (uint32_t)&_stack_top,

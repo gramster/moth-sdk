@@ -14,7 +14,7 @@ board_vectors:
     .word Default_Handler
     .endr
     .word SysTick_Handler
-    .rept 224
+    .rept 240
     .word Default_Handler
     .endr
 

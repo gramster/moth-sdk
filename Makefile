@@ -437,3 +437,29 @@ eve-probes-emulator-test: eve-probes
 	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
 	$(PYTHON) tools/check_eve_probes.py --qemu $(PLAYEMU_QEMU)
 .PHONY: eve-probes-emulator-test
+
+# Writable M7 exception vectors and board-mapped IRQ priorities.
+IMX_EXCEPTION_SRC := libplay/boards/imx/startup.S \
+                     libplay/boards/imx/exception_probe.c \
+                     libplay/boards/imx/hal_exception_imx.c \
+                     libplay/boards/imx/hal_irq_priority_imx.c \
+                     libplay/src/hal_board.c
+build/exception-probes/probe-rt.elf: $(IMX_EXCEPTION_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60020000 \
+		-T libplay/boards/imx/probe.ld $(IMX_EXCEPTION_SRC) -lgcc -o $@
+build/exception-probes/probe-plus.elf: $(IMX_EXCEPTION_SRC) libplay/boards/imx/probe.ld
+	@mkdir -p $(dir $@)
+	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_PLUS -nostdlib \
+		-Wl,--gc-sections,--defsym=APP_ORIGIN=0x60030000 \
+		-T libplay/boards/imx/probe.ld $(IMX_EXCEPTION_SRC) -lgcc -o $@
+build/exception-probes/probe-%.bin: build/exception-probes/probe-%.elf
+	$(IMX_OBJCOPY) -j .isr_vector -j .text -O binary --gap-fill 0xFF $< $@
+exception-probes: build/exception-probes/probe-rt.bin build/exception-probes/probe-plus.bin
+.PHONY: exception-probes
+exception-probes-emulator-test: exception-probes
+	@test -x $(PLAYEMU_QEMU) || { echo "Set PLAYEMU_QEMU to a built PlayEmu QEMU" >&2; exit 2; }
+	$(PYTHON) tools/check_board_probes.py --qemu $(PLAYEMU_QEMU) \
+		--images build/exception-probes --extra 1346719300
+.PHONY: exception-probes-emulator-test

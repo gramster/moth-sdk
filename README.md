@@ -50,6 +50,11 @@ read EVE ID `0x7c` and submit a command-list display swap after the LED bus
 has configured their shared clock root. The full panel and Moth UI APIs are
 still being moved onto this transport.
 
+`make exception-probes-emulator-test` verifies the M7 writable vector table,
+PendSV request, and board-mapped interrupt priority API on both boards.
+These replace the composer's direct NVIC writes; the app still needs its
+remaining peripheral backends before it can link on M7.
+
 ## Layout
 
 - `libplay/`: the hardware abstraction library: `include/` (start with `play_hal.h`), `src/` (drivers, startup code), linker scripts and `app.mk` (build rules for apps).
