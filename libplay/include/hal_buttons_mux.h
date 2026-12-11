@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* hal_buttons_mux.h -- the 12 mux buttons and the knob mux pipeline. */
+/* hal_buttons_mux.h -- the 12 mux buttons, Play+ direct input, and knob mux. */
 #pragma once
 #include <stdint.h>
 
@@ -8,10 +8,14 @@
 void hal_buttons_mux_init(void);
 int  hal_buttons_mux_poll(void);   /* number of button changes pushed */
 
-const char *hal_buttons_mux_name(int channel);  /* physical map, 0..11 */
+/* Play+ also reports the separate active-high GPIO1_IO20 as channel 12
+ * (HAL_EV_BUTTON id 20). Its physical label is not yet established. */
+#define HAL_BUTTON_DIRECT12_ID 20u
+const char *hal_buttons_mux_name(int channel);  /* 0..11, plus 12 on Play+ */
 
 /* Non-blocking ADC retry count (should stay 0). */
 uint32_t hal_buttons_mux_adc_timeouts(void);
+uint32_t hal_buttons_mux_direct_events(void); /* Play+ direct input edges */
 
 /* Interactive settle check (not for the tick): pause the pipeline, select one
  * code, wait for the mux to settle, take one blocking reference read, then

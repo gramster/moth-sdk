@@ -106,8 +106,8 @@ void (*hal_get_exception_handler(hal_exception exc))(void);
  * midi_port.h).
  */
 typedef enum {
-    HAL_EV_BUTTON = 1,      /* id = 8 + mux channel (hal_buttons_mux.c),
-                             * value = 1 press / 0 release                    */
+    HAL_EV_BUTTON = 1,      /* id = 8 + mux channel; Play+ direct GPIO1_IO20
+                             * uses id 20. value = 1 press / 0 release       */
     HAL_EV_PAD = 4,         /* id = row * 20 + col, value = 1 press / 0 release */
 } hal_ev_type;
 

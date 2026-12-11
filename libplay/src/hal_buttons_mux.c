@@ -207,6 +207,8 @@ uint32_t hal_buttons_mux_adc_timeouts(void)
     return adc_timeouts;
 }
 
+uint32_t hal_buttons_mux_direct_events(void) { return 0u; }
+
 /* Interactive only: stop the pipeline, let the mux settle, take a blocking
  * reference read, then restart the pipeline at code 0/A.  The tick returns
  * early while mux_test_lock is set, so it cannot change PTA25..28 between the

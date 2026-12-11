@@ -35,6 +35,11 @@ static uint8_t pending_code, pending_axis, next_code, next_axis;
 static uint8_t pending_valid, scan_ready, settle_lock;
 static uint32_t last_tick_ms, adc_timeouts;
 static uint8_t adc_wait_ticks;
+#if defined(LIBPLAY_BOARD_PLUS)
+static uint32_t direct_last_ms;
+static uint8_t direct_level;
+static volatile uint32_t direct_events;
+#endif
 
 static volatile uint32_t *reg(uint32_t base, uint32_t offset)
 { return (volatile uint32_t *)(uintptr_t)(base + offset); }
@@ -90,6 +95,15 @@ void hal_buttons_mux_init(void)
     *reg(0x401f8000u, 0x19cu) = 5u; /* GPIO_B1_08 / GPIO2_IO24 */
     *reg(0x401f8000u, 0x1a0u) = 5u; /* GPIO_B1_09 / GPIO2_IO25 */
     *reg(0x401f8000u, 0x0f4u) = 5u; /* GPIO_AD_B0_14 / GPIO1_IO14 */
+#if defined(LIBPLAY_BOARD_PLUS)
+    /* Stock Play+ has one more input outside the shared mux. Keep its pad
+     * control inherited from the loader, as the stock image does. */
+    *reg(0x401f8000u, 0x10cu) = 5u; /* GPIO_AD_B1_04 / GPIO1_IO20 */
+    *reg(GPIO1, 4u) &= ~(1u << 20);
+    direct_level = (*reg(GPIO1, 8u) >> 20) & 1u;
+    direct_last_ms = hal_millis();
+    direct_events = 0u;
+#endif
     *reg(GPIO2, 4u) |= SELECT_MASK;
     *reg(GPIO1, 4u) &= ~(1u << 14);
     for (unsigned i = 0; i < 16u; i++) button_for_code[i] = 0xffu;
@@ -146,6 +160,20 @@ int hal_buttons_mux_poll(void)
         adc_wait_ticks = 0u;
     }
     int events = sample_button(pending_code);
+#if defined(LIBPLAY_BOARD_PLUS)
+    /* Stock polls this distinct, active-high input every ~50 ms. Report
+     * edges only; the application decides whether a held key repeats. */
+    if ((uint32_t)(now - direct_last_ms) >= 50u) {
+        uint8_t raw = (uint8_t)((*reg(GPIO1, 8u) >> 20) & 1u);
+        direct_last_ms = now;
+        if (raw != direct_level) {
+            direct_level = raw;
+            hal_input_push(HAL_EV_BUTTON, HAL_BUTTON_DIRECT12_ID, raw);
+            direct_events++;
+            events++;
+        }
+    }
+#endif
     mux_select(next_code);
     pending_code = next_code;
     pending_axis = next_axis;
@@ -157,8 +185,21 @@ int hal_buttons_mux_poll(void)
 }
 
 const char *hal_buttons_mux_name(int channel)
-{ return (unsigned)channel < BUTTON_COUNT ? button_names[channel] : "?"; }
+{
+#if defined(LIBPLAY_BOARD_PLUS)
+    if (channel == 12) return "direct12";
+#endif
+    return (unsigned)channel < BUTTON_COUNT ? button_names[channel] : "?";
+}
 uint32_t hal_buttons_mux_adc_timeouts(void) { return adc_timeouts; }
+uint32_t hal_buttons_mux_direct_events(void)
+{
+#if defined(LIBPLAY_BOARD_PLUS)
+    return direct_events;
+#else
+    return 0u;
+#endif
+}
 
 int hal_buttons_mux_settle_read(uint8_t code, int axis,
                                 uint16_t *pipelined, uint16_t *settled)
