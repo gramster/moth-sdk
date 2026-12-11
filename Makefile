@@ -354,6 +354,7 @@ keypad-probes-emulator-test: keypad-probes
 IMX_TIME_SRC := libplay/boards/imx/startup.S \
                 libplay/boards/imx/time_probe.c \
                 libplay/boards/imx/hal_cpu_imx.c \
+                libplay/boards/imx/hal_deadline_imx.c \
                 libplay/boards/imx/hal_time_imx.c libplay/src/hal_board.c
 build/time-probes/probe-rt.elf: $(IMX_TIME_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)

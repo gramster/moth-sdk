@@ -128,6 +128,9 @@ not measure physical SAI clocks, output wiring or audible fidelity.
 initialization: K66 uses its established 180 MHz setting, while RT and Play+
 return the startup measurement. Applications need no board selection for
 cycle-based budgets.
+`hal_deadline_start()`, `hal_deadline_expired()`,
+`hal_deadline_elapsed_us()` and `hal_timer_cycles()` also work across all three
+boards; the M7 time probe checks expiration across a DWT counter wrap.
 
 `make exception-probes-emulator-test` verifies the M7 writable vector table,
 PendSV request, and board-mapped interrupt priority API on both boards.

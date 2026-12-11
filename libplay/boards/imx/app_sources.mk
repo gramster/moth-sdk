@@ -40,6 +40,7 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_audio_imx.c \
     libplay/boards/imx/hal_buttons_mux_imx.c \
     libplay/boards/imx/hal_cpu_imx.c \
+    libplay/boards/imx/hal_deadline_imx.c \
     libplay/boards/imx/hal_display_imx.c \
     libplay/boards/imx/hal_encoder_imx.c \
     libplay/boards/imx/hal_eve_bus_imx.c \

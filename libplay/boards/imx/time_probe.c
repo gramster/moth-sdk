@@ -23,6 +23,14 @@ int main(void)
     volatile uint32_t *cycles = (volatile uint32_t *)0xe0001004u;
     *cycles = 0u;
     uint32_t reset_cycles = *cycles;
+    hal_deadline_t deadline;
+    hal_deadline_start(&deadline, 1000u);
+    while (!hal_deadline_expired(&deadline)) { }
+    uint32_t elapsed = hal_deadline_elapsed_us(&deadline);
+    *cycles = 0xffff0000u;
+    hal_deadline_start(&deadline, 200u);
+    while (!hal_deadline_expired(&deadline)) { }
+    uint32_t wrap_elapsed = hal_deadline_elapsed_us(&deadline);
     marker[5] = rate;
     marker[6] = (uint32_t)before;
     marker[7] = (uint32_t)after;
@@ -33,6 +41,8 @@ int main(void)
                 millis >= 10u &&
                 hal_time_imx_cycles_per_us() == rate &&
                 hal_cpu_cycles_per_us() == rate &&
-                reset_cycles < 60000u ? 600u : 0u;
+                reset_cycles < 60000u &&
+                elapsed >= 1000u && elapsed <= 5000u &&
+                wrap_elapsed >= 200u && wrap_elapsed <= 5000u ? 600u : 0u;
     for (;;) { }
 }
