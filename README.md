@@ -66,6 +66,19 @@ single-block read/write/readback, fast clock selection, and CMD13 sync on
 disposable emulator cards. M7 bulk reads currently use repeated CMD17;
 resumable write APIs and physical card timing remain to be implemented.
 
+Applications can use `hal_sgtl5000.h` to configure the Play-family codec
+without depending on Moth. The caller supplies the I2C bus, codec address,
+delay callback and optional board control pin callback; the driver verifies
+the chip ID and leaves both analog outputs muted until explicitly enabled.
+`make sgtl5000-test codec-probes-emulator-test` checks its safety behavior on
+the host and register setup on both M7 emulator boards. SAI clocks and DMA
+streaming are separate platform backends still in development.
+
+`hal_cpu_cycles_per_us()` provides a common core timing contract after HAL
+initialization: K66 uses its established 180 MHz setting, while RT and Play+
+return the startup measurement. Applications need no board selection for
+cycle-based budgets.
+
 `make exception-probes-emulator-test` verifies the M7 writable vector table,
 PendSV request, and board-mapped interrupt priority API on both boards.
 These replace the composer's direct NVIC writes; the app still needs its
