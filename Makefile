@@ -278,6 +278,7 @@ IMX_KEYPAD_SRC := libplay/boards/imx/startup.S \
                   libplay/boards/imx/keypad_probe.c \
                   libplay/boards/imx/hal_i2c_imx.c \
                   libplay/boards/imx/hal_keypad_imx.c \
+                  libplay/boards/imx/hal_encoder_imx.c \
                   libplay/src/hal_board.c libplay/src/hal_keypad_map.c
 build/keypad-probe-rt.elf: $(IMX_KEYPAD_SRC) libplay/boards/imx/probe.ld
 	$(IMX_CC) $(IMX_FLAGS) -DLIBPLAY_BOARD_RT -nostdlib \

@@ -2,6 +2,7 @@
 /* Emulator probe exercises the production RT/Play+ keypad backend. */
 #include "hal_board.h"
 #include "hal_keypad.h"
+#include "hal_encoder.h"
 #include "play_hal.h"
 #include <stdint.h>
 
@@ -30,8 +31,11 @@ int main(void)
     marker[4] = status.cfg[0];
     marker[5] = status.cfg[1];
     if (!status.ready) for (;;) { }
+    hal_encoder_init();
     for (;;) {
         milliseconds++;
         (void)hal_keypad_poll();
+        int delta = hal_encoder_poll();
+        if (delta) marker[7] += delta;
     }
 }

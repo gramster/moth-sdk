@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-/* libplay: hal_encoder -- the rotary encoder (GPIO quadrature).
+/* libplay: hal_encoder -- the main rotary encoder.
  *
- * Rules: PTA12/PTA13 are GPIO inputs; no ADC ownership
+ * K66 reads PTA12/PTA13; RT/Plus read ENC1 through XBARA1.
  * Public API: hal_encoder_init(), hal_encoder_reset(), hal_encoder_poll(),
  *             hal_encoder_detents(), hal_encoder_direction(),
  *             hal_encoder_raw()
@@ -20,4 +20,4 @@ void hal_encoder_reset(void);
 int hal_encoder_poll(void);
 int hal_encoder_detents(void);
 int hal_encoder_direction(void);
-uint16_t hal_encoder_raw(int axis);       /* 0 = A pin, 1 = B pin, last state */
+uint16_t hal_encoder_raw(int axis);       /* K66: A/B pin; RT/Plus: count low/high */

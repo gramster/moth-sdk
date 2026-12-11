@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the SDK keypad backend on RT/Play+ and exercise both TCA8418 buses."""
+"""Exercise both TCA8418 buses and ENC1 through SDK drivers on RT/Play+."""
 import argparse
 import json
 import re
@@ -41,6 +41,15 @@ def send_pad(proc, down):
     reply(proc, {"execute": "input-send-event", "arguments": {"events": events}})
 
 
+def turn_encoder(proc, button):
+    # Main encoder center in the headless emulator's 1536 x 1128 panel.
+    events = [{"type": "abs", "data": {"axis": axis,
+                                      "value": round(value * 32767 / (extent - 1))}}
+              for axis, value, extent in (("x", 117, 1536), ("y", 410, 1128))]
+    events.append({"type": "btn", "data": {"button": button, "down": True}})
+    reply(proc, {"execute": "input-send-event", "arguments": {"events": events}})
+
+
 def check(qemu, machine, image, board_id, origin):
     proc = subprocess.Popen([str(qemu), "-M", machine, "-display", "none",
                              "-serial", "none", "-monitor", "none",
@@ -65,8 +74,14 @@ def check(qemu, machine, image, board_id, origin):
         wait_word(proc, 6, 0x9f80)
         send_pad(proc, False)
         wait_word(proc, 6, 0x9f00)
-        print(f"{machine}: both keypad buses configured; left and right "
-              "pad press/release decoded")
+        turn_encoder(proc, "wheel-up")
+        wait_word(proc, 7, 1)
+        turn_encoder(proc, "wheel-up")
+        wait_word(proc, 7, 2)
+        turn_encoder(proc, "wheel-down")
+        wait_word(proc, 7, 1)
+        print(f"{machine}: both keypad buses decoded left/right pad events; "
+              "ENC1 decoded both rotation directions")
     finally:
         proc.terminate()
         proc.wait(timeout=3)
