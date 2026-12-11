@@ -19,7 +19,6 @@ LP_IMX_COMMON_SRC := \
     libplay/src/hal_ui.c \
     libplay/src/hal_ui_font.c \
     libplay/src/midi.c \
-    libplay/src/midi_port.c \
     libplay/src/midi_sync_core.c \
     libplay/src/sample_wav.c \
     libplay/src/sd_io.c
@@ -44,3 +43,5 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_ws2812_imx.c
 
 LP_IMX_SRC := $(LP_IMX_COMMON_SRC) $(LP_IMX_BOARD_SRC)
+# Applications choose whether midi_port.c is built with HAL_USB_MIDI=1.
+LP_IMX_MIDI_PORT_SRC := libplay/src/midi_port.c
