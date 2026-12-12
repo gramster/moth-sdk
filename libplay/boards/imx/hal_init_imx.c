@@ -18,6 +18,40 @@ void hal_init(void)
     hal_boot_pad_marker_imx(4u);
     hal_time_imx_init();
     hal_boot_pad_marker_imx(5u);
+#if defined(LIBPLAY_BOOT_TIME_SOURCE_PROBE)
+    /* Diagnostic only: inspect the oscillator setup, then try ipg_clk. */
+    volatile uint32_t *const ccgr1 =
+        (volatile uint32_t *)(uintptr_t)0x400fc06cu;
+    volatile uint32_t *const gpt_cr =
+        (volatile uint32_t *)(uintptr_t)0x401ec000u;
+    volatile uint32_t *const gpt_pr =
+        (volatile uint32_t *)(uintptr_t)0x401ec004u;
+    volatile uint32_t *const gpt_sr =
+        (volatile uint32_t *)(uintptr_t)0x401ec008u;
+    volatile uint32_t *const gpt_ir =
+        (volatile uint32_t *)(uintptr_t)0x401ec00cu;
+    volatile uint32_t *const gpt_count =
+        (volatile uint32_t *)(uintptr_t)0x401ec024u;
+    uint32_t code;
+    if ((*ccgr1 & 0x00f00000u) != 0x00f00000u) {
+        code = 14u;
+    } else if ((*gpt_cr & 0x00008743u) != 0x00000743u) {
+        code = 15u;
+    } else {
+        *gpt_cr = 0u;
+        *gpt_ir = 0u;
+        *gpt_cr = 0x00008000u;
+        for (uint32_t i = 0u; i < 100000u && (*gpt_cr & 0x8000u); ++i) { }
+        *gpt_sr = 0x3fu;
+        *gpt_pr = 0u;
+        *gpt_cr = 0x00000243u; /* ipg_clk, free-run, ENMOD, enable */
+        uint32_t before = *gpt_count;
+        for (volatile uint32_t i = 0u; i < 1000000u; ++i) { }
+        code = *gpt_count == before ? 13u : 12u;
+    }
+    hal_boot_pad_marker_imx(code);
+    for (;;) { }
+#endif
 #if defined(LIBPLAY_BOOT_TIME_COUNTER_PROBE)
     /* Report counter motion without entering the longer calibration path.
      * 12 pads: both move; 13: GPT1 stopped; 14: DWT stopped; 15: both. */
