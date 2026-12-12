@@ -88,7 +88,15 @@ Reset_Handler:
     ldr r0, =_ssdram_bss
     ldr r1, =_esdram_bss
     bl zero_words
+#ifdef LIBPLAY_BOOT_PAD_MARKER
+    movs r0, #2
+    bl hal_boot_pad_marker_imx
+#endif
     bl hal_init
+#ifdef LIBPLAY_BOOT_PAD_MARKER
+    movs r0, #8
+    bl hal_boot_pad_marker_imx
+#endif
     bl main
 1:  b 1b
 .size Reset_Handler, .-Reset_Handler

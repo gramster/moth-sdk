@@ -14,15 +14,16 @@
 #if defined(LIBPLAY_BOOT_PAD_MARKER)
 /* Diagnostic only. The LED sender uses initialized DTCM and fixed OCRAM;
  * external SDRAM is not available at this point. */
-static void boot_marker(uint32_t code)
+void hal_boot_pad_marker_imx(uint32_t code)
 {
     /* The first entry is top-left on the physical Play+. A green entry
-     * means SEMC initialized; an error uses a colored first entry and up
+     * begins a stage count; an error uses a colored first entry and up
      * to 15 further green entries for the low nibble of the error code.
      * This marker cannot run if PLL2 PFD2 itself is unavailable. */
     uint8_t rgb[16u * 3u] = {0};
-    if (code == 0u) {
-        rgb[1] = 32u; /* success: one green pad */
+    if (code < 0x100u) {
+        uint32_t count = code > 16u ? 16u : code;
+        for (uint32_t i = 0u; i < count; ++i) rgb[i * 3u + 1u] = 32u;
     } else {
         if ((code & 0xf00u) == 0x100u) rgb[0] = 32u; /* clock: red */
         else if ((code & 0xf00u) == 0x200u) rgb[2] = 32u; /* cache: blue */
@@ -33,7 +34,7 @@ static void boot_marker(uint32_t code)
     hal_ws2812_init();
     if (hal_led_imx_status() != 0u) return;
     hal_ws2812_frame(rgb, 16);
-    for (uint32_t i = 0u; i < 1000000u && hal_ws2812_busy(); ++i) { }
+    for (uint32_t i = 0u; i < 20000000u && hal_ws2812_busy(); ++i) { }
 }
 #endif
 
@@ -41,7 +42,7 @@ int board_memory_init(void)
 {
     uint32_t result = hal_semc_imx_init();
 #if defined(LIBPLAY_BOOT_PAD_MARKER)
-    boot_marker(result);
+    hal_boot_pad_marker_imx(result == 0u ? 1u : result);
 #endif
     return (int)result;
 }
