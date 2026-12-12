@@ -16,6 +16,9 @@
  * external SDRAM is not available at this point. */
 void hal_boot_pad_marker_imx(uint32_t code)
 {
+#if defined(LIBPLAY_BOOT_PAD_MARKER_ONLY)
+    if (code != LIBPLAY_BOOT_PAD_MARKER_ONLY) return;
+#endif
     /* The first entry is top-left on the physical Play+. A green entry
      * begins a stage count; an error uses a colored first entry and up
      * to 15 further green entries for the low nibble of the error code.
@@ -35,7 +38,9 @@ void hal_boot_pad_marker_imx(uint32_t code)
     if (hal_led_imx_status() != 0u) return;
     hal_ws2812_frame(rgb, 16);
     for (uint32_t i = 0u; i < 20000000u && hal_ws2812_busy(); ++i) { }
+#if !defined(LIBPLAY_BOOT_PAD_MARKER_ONLY)
     hal_led_imx_diag_rearm();
+#endif
 }
 #endif
 
