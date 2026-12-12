@@ -122,18 +122,22 @@ it every 50 ms, reports press and release edges, and identifies it as
 `direct12` through `hal_buttons_mux_name(12)`. The physical label and role
 remain unknown; applications can decide how to use the event.
 
-The first physical Play+ input survey found LPI2C1 keypad configuration
-failing while LPI2C2 returned CFG `0xB9`. The M7 keypad driver now polls a
-configured chip even if its peer failed; `hal_keypad_status_t.ready` still
-means both chips configured. In that partial state it polls at 20 ms intervals
-to bound I2C work in the main loop. On M7, `last_error` records the bus in bits
-31–24, LPI2C MSR in bits 23–8, and transfer step in bits 7–0. The left-bus
-failure still needs diagnosis. The same survey found control IDs aliasing
-by eight. The encoder initializer was clearing GPIO2_IO17's output direction,
-mistaking it for XBAR input 17; keeping that mux select line driven removes
-the alias in the full Play+ QEMU run. Apps can read per-bit pin mismatch
-counts with `hal_buttons_mux_select_mismatches(bit)`; the physical readback
-and control mapping remain to be verified.
+The physical Play+ input survey now configures both TCA8418 keypads: each
+returns CFG `0xB9`, with no I2C errors and pad events arriving. The original
+LPI2C1 stall came from using the stock board setup's preliminary SCL mux
+value (`0x02`); the later stock RT/Play+ bus wrapper sets `0x12` to enable
+the input path and overrides the timing register. The SDK follows those
+final values and performs the stock keypad reset before configuration.
+The M7 keypad driver can still poll one configured chip at 20 ms intervals
+if its peer fails; `hal_keypad_status_t.ready` means both configured. On M7,
+`last_error` records TX FIFO count in bits 31–28, logical bus in bits 27–24,
+LPI2C MSR in bits 23–8, and transfer step in bits 7–0.
+
+The survey also verified Play+ button IDs and encoders 0–14 in physical
+order. The initial aliasing by eight came from the encoder initializer
+clearing GPIO2_IO17's output direction, mistaking it for XBAR input 17.
+Apps can read per-bit mux output mismatch counts with
+`hal_buttons_mux_select_mismatches(bit)`.
 
 `make sd-probes-emulator-test` checks RT/Play+ USDHC1 card initialization,
 single-block read/write/readback, a resumable CMD24 write that yields across

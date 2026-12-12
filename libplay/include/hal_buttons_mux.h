@@ -15,8 +15,8 @@ const char *hal_buttons_mux_name(int channel);  /* 0..11, plus 12 on Play+ */
 /* Non-blocking ADC retry count (should stay 0). */
 uint32_t hal_buttons_mux_adc_timeouts(void);
 uint32_t hal_buttons_mux_direct_events(void); /* Play+ direct input edges */
-/* RT/Plus: times the selected GPIO pin did not match its requested state
- * after a scan tick. Bit order is code bits 0..3. K66 returns zero. */
+/* RT/Plus: times a mux select output's DR/GDIR did not match its requested
+ * state after a scan tick. Bit order is code bits 0..3. K66 returns zero. */
 uint32_t hal_buttons_mux_select_mismatches(unsigned bit);
 
 /* Interactive settle check (not for the tick): pause the pipeline, select one

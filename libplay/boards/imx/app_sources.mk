@@ -50,6 +50,7 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_irq_cost_imx.c \
     libplay/boards/imx/hal_irq_priority_imx.c \
     libplay/boards/imx/hal_keypad_imx.c \
+    libplay/boards/imx/hal_keypad_reset_imx.c \
     libplay/boards/imx/hal_led_frame_imx.c \
     libplay/boards/imx/hal_midi_uart_imx.c \
     libplay/boards/imx/hal_sai_imx.c \

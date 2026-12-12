@@ -18,7 +18,8 @@ typedef struct {
     uint32_t recoveries;     /* bus recoveries performed by hal_i2c.c       */
     uint32_t deadline_hits;  /* polls stopped by the 1 ms budget            */
     uint32_t last_error;     /* hal_debug_i2c[2] at the last error; on M7:
-                              bus [31:24], MSR [23:8], step [7:0]        */
+                              TXCOUNT [31:28], bus [27:24],
+                              MSR [23:8], step [7:0]                     */
     uint32_t last_poll_us;   /* duration of the last poll                   */
     uint32_t max_poll_us;    /* worst poll duration                         */
     uint32_t int_state;      /* last GPIOE PDIR bits 26/27                  */

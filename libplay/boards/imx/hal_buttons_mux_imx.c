@@ -60,9 +60,13 @@ static void mux_select(uint8_t code)
 static void mux_check(uint8_t code)
 {
     static const uint8_t pins[4] = {25u, 24u, 16u, 17u};
-    uint32_t psr = *reg(GPIO2, 8u);
+    /* PSR reads zero for these output-only pads on the physical Play+.
+     * Check the programmed level and direction, not the input buffer. */
+    uint32_t dr = *reg(GPIO2, 0u);
+    uint32_t gdir = *reg(GPIO2, 4u);
     for (unsigned bit = 0; bit < 4u; ++bit)
-        if (((psr >> pins[bit]) & 1u) != ((code >> bit) & 1u) &&
+        if ((((dr >> pins[bit]) & 1u) != ((code >> bit) & 1u) ||
+             ((gdir >> pins[bit]) & 1u) == 0u) &&
             select_mismatches[bit] != UINT32_MAX)
             select_mismatches[bit]++;
 }

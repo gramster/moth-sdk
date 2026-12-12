@@ -18,19 +18,21 @@
 #define MCFGR2 0x28u
 #define MCCR0 0x48u
 #define MFCR 0x58u
+#define MFSR 0x5cu
 #define MTDR 0x60u
 #define MRDR 0x70u
-#define MSR_TDF 0x001u
 #define MSR_RDF 0x002u
 #define MSR_SDF 0x200u
 #define MSR_ERR 0x3c00u
 #define MSR_BBF 0x02000000u
+#define MFSR_TXCOUNT 0x7u
 #define MRDR_EMPTY 0x4000u
 #define I2C_LIMIT 100000u
 
 volatile uint32_t hal_debug_i2c[4];
 static uint32_t timeout_us = 500u;
 static int ready;
+static uint8_t master_initialized[2];
 
 static volatile uint32_t *reg(uint32_t base, uint32_t offset)
 {
@@ -47,10 +49,11 @@ static void init_master(uint32_t base)
     *reg(base, MCR) = 2u;
     *reg(base, MCR) = 0u;
     *reg(base, MCFGR1) = 0u;
-    *reg(base, MCFGR2) = 1u << 24; /* one SDA input filter cycle */
+    *reg(base, MCFGR2) = 0u; /* stock Play+ leaves the SDA/SCL filters off */
     *reg(base, MFCR) = 0u;
-    /* 8 MHz source, approximately 100 kHz on the wire. */
-    *reg(base, MCCR0) = 41u | (35u << 8) | (39u << 16) | (19u << 24);
+    /* RT/Play+ I2C wrappers override the generic 400 kHz divider after
+     * LPI2C_MasterInit: LO=11, HI=2, SETHOLD=4, DATAVD=2. */
+    *reg(base, MCCR0) = 0x0204020bu;
     *reg(base, MSR) = MSR_SDF | MSR_ERR | 0x100u;
     *reg(base, MCR) = 1u;
 }
@@ -63,7 +66,10 @@ void hal_i2c_init(void)
     *reg(0x400fc000u, 0x38u) = clock | (1u << 18) | (2u << 19);
     *reg(0x400fc000u, 0x70u) |= (3u << 6) | (3u << 8);
     /* Play RT and Play+ stock mux values for the two keypad buses. */
-    *reg(0x401f8000u, 0x1e4u) = 2u;
+    /* Board setup uses ALT2, but the later RT/Play+ LPI2C1 wrapper
+     * selects ALT2 with SION. Without the input path the master can queue
+     * START/DATA/STOP while never completing the transfer. */
+    *reg(0x401f8000u, 0x1e4u) = 0x12u;
     *reg(0x401f8000u, 0x4ccu) = 0u;
     *reg(0x401f8000u, 0x3d4u) = 0x88b0u;
     *reg(0x401f8000u, 0x100u) = 0x13u;
@@ -102,32 +108,56 @@ static int wait_status(uint32_t base, uint32_t wanted)
     return -1;
 }
 
+static int wait_tx_room(uint32_t base)
+{
+    /* Stock's LPI2C_MasterWaitForTxReady checks MFSR.TXCOUNT against the
+     * four-entry FIFO capacity. MSR.TDF with TXWATER=0 only reports an
+     * entirely empty FIFO and can stall the command stream between bytes. */
+    uint32_t limit = timeout_us * 200u;
+    if (limit > I2C_LIMIT) limit = I2C_LIMIT;
+    for (uint32_t i = 0; i < limit; ++i) {
+        if (*reg(base, MSR) & MSR_ERR) return -1;
+        if ((*reg(base, MFSR) & MFSR_TXCOUNT) < 4u) return 0;
+    }
+    return -1;
+}
+
 static int send(uint32_t base, uint32_t command)
 {
-    if (wait_status(base, MSR_TDF) != 0) return -1;
+    if (wait_tx_room(base) != 0) return -1;
     *reg(base, MTDR) = command;
     return 0;
 }
 
 static int begin(uint32_t base)
 {
-    init_master(base);
-    return (*reg(base, MSR) & MSR_BBF) ? -1 : 0;
+    unsigned slot = base == LPI2C1 ? 0u : 1u;
+    if (!master_initialized[slot]) {
+        init_master(base);
+        master_initialized[slot] = 1u;
+    }
+    if (*reg(base, MSR) & MSR_BBF) return -1;
+    /* Stock clears sticky transfer flags at the start of each operation. */
+    *reg(base, MSR) = MSR_SDF | MSR_ERR | 0x100u;
+    return 0;
 }
 
 static int finish(uint32_t base, int result, uint8_t bus, uint16_t step)
 {
     uint32_t msr = *reg(base, MSR);
-    *reg(base, MCR) = 2u;
+    uint32_t tx_count = *reg(base, MFSR) & MFSR_TXCOUNT;
     if (result != 0) {
+        *reg(base, MCR) = 2u;
+        master_initialized[base == LPI2C1 ? 0u : 1u] = 0u;
         hal_debug_i2c[0]++;
-        /* Preserve the LPI2C status before reset: bus / MSR low 16 / step.
-         * A failed send can be a NACK or a stalled FIFO at the same step. */
-        hal_debug_i2c[2] = ((uint32_t)bus << 24) |
+        /* Preserve status before reset: TXCOUNT [31:28], logical bus
+         * [27:24], MSR low 16 [23:8], and transfer step [7:0]. */
+        hal_debug_i2c[2] = (tx_count << 28) | ((uint32_t)bus << 24) |
                            ((msr & 0xffffu) << 8) | (step & 0xffu);
         hal_debug_i2c[1]++;
         return -1;
     }
+    /* The stock driver leaves the master enabled after a completed STOP. */
     hal_debug_i2c[3]++;
     return 0;
 }

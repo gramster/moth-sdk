@@ -15,6 +15,7 @@
 
 static hal_keypad_status_t status;
 static uint32_t last_poll_ms;
+extern void hal_keypad_reset_imx(void);
 
 static int configure(uint8_t bus, uint8_t chip)
 {
@@ -40,6 +41,7 @@ static int configure(uint8_t bus, uint8_t chip)
 void hal_keypad_init(void)
 {
     hal_i2c_init();
+    hal_keypad_reset_imx();
     status.ready = 0;
     status.cfg[0] = status.cfg[1] = 0;
     int left = configure(0u, 0u);

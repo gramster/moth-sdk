@@ -10,6 +10,12 @@ static volatile uint32_t *const marker = (volatile uint32_t *)0x20000000u;
 static uint32_t milliseconds;
 
 uint32_t hal_millis(void) { return milliseconds; }
+uint64_t hal_micros(void)
+{
+    static uint64_t us;
+    us += 100u;
+    return us;
+}
 
 void hal_input_push(uint8_t type, uint8_t id, int16_t value)
 {

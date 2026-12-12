@@ -14,6 +14,7 @@ static unsigned events;
 
 uint32_t hal_millis(void) { return now_ms; }
 void hal_i2c_init(void) { }
+void hal_keypad_reset_imx(void) { }
 
 int hal_i2c_write_reg(uint8_t bus, uint8_t addr, uint8_t reg, uint8_t value)
 {
