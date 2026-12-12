@@ -35,6 +35,7 @@ void hal_boot_pad_marker_imx(uint32_t code)
     if (hal_led_imx_status() != 0u) return;
     hal_ws2812_frame(rgb, 16);
     for (uint32_t i = 0u; i < 20000000u && hal_ws2812_busy(); ++i) { }
+    hal_led_imx_diag_rearm();
 }
 #endif
 

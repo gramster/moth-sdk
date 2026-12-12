@@ -64,6 +64,20 @@ uint32_t hal_led_imx_status(void)
     return status;
 }
 
+#if defined(LIBPLAY_BOOT_PAD_MARKER)
+void hal_led_imx_diag_rearm(void)
+{
+    *reg32(LPSPI4_BASE + 0x1cu) = 0u;
+    *reg8(DMA_BASE + 0x1au) = LED_DMA_CHANNEL;
+    *reg32(DMAMUX_BASE + 4u * LED_DMA_CHANNEL) = 0u;
+    *reg32(LPSPI4_BASE + 0x10u) = 0u;
+    ready = 0u;
+    active = 0u;
+    status = 1u;
+    hal_ws2812_init();
+}
+#endif
+
 void hal_ws2812_init(void)
 {
     if (ready) return;
