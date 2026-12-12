@@ -28,6 +28,7 @@ static uint32_t fractional_ticks;
 static uint64_t elapsed_us;
 static uint32_t core_cycles_per_us;
 static uint32_t gpt_hz;
+static uint32_t calibration_error;
 
 static uint32_t read32(uint32_t address)
 {
@@ -113,6 +114,7 @@ void hal_time_imx_init(void)
     fractional_ticks = 0u;
     elapsed_us = 0u;
     core_cycles_per_us = 0u;
+    calibration_error = 0u;
     DWT_DEMCR |= 1u << 24;
     DWT_CTRL |= 1u;
 }
@@ -147,7 +149,11 @@ uint32_t hal_millis(void) { return (uint32_t)(hal_micros() / 1000u); }
 
 uint32_t hal_time_imx_calibrate_cycles_per_us(void)
 {
-    if (gpt_hz < 1000000u) return 0u;
+    calibration_error = 0u;
+    if (gpt_hz < 1000000u) {
+        calibration_error = 1u;
+        return 0u;
+    }
     uint32_t start_ticks = *gpt(GPT_CNT);
     uint32_t start_cycles = DWT_CYCCNT;
     uint32_t delta_ticks = 0u;
@@ -155,14 +161,21 @@ uint32_t hal_time_imx_calibrate_cycles_per_us(void)
         delta_ticks = *gpt(GPT_CNT) - start_ticks;
         if (delta_ticks >= gpt_hz / 100u) break;
     }
-    if (delta_ticks < gpt_hz / 100u) return 0u;
+    if (delta_ticks < gpt_hz / 100u) {
+        calibration_error = 2u;
+        return 0u;
+    }
     uint32_t delta_cycles = DWT_CYCCNT - start_cycles;
     uint32_t measured = (uint32_t)(((uint64_t)delta_cycles * gpt_hz +
                                     (uint64_t)delta_ticks * 500000u) /
                                    ((uint64_t)delta_ticks * 1000000u));
-    if (measured < 24u || measured > 1200u) return 0u;
+    if (measured < 24u || measured > 1200u) {
+        calibration_error = measured < 24u ? 3u : 4u;
+        return 0u;
+    }
     core_cycles_per_us = measured;
     return measured;
 }
 
 uint32_t hal_time_imx_cycles_per_us(void) { return core_cycles_per_us; }
+uint32_t hal_time_imx_calibration_error(void) { return calibration_error; }

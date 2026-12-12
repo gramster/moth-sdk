@@ -80,7 +80,10 @@ void hal_init(void)
 #endif
     if (hal_time_imx_calibrate_cycles_per_us() == 0u) {
         hal_debug_stage = 0xe6u;
-        hal_boot_pad_marker_imx(16u);
+        uint32_t reason = hal_time_imx_calibration_error();
+        hal_boot_pad_marker_imx(reason == 2u ? 12u :
+                                reason == 3u ? 14u :
+                                reason == 4u ? 15u : 16u);
         for (;;) { }
     }
     hal_boot_pad_marker_imx(6u);

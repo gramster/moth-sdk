@@ -11,3 +11,6 @@ void hal_time_imx_init(void);
  * cycles per microsecond, or zero when the reference counter does not run. */
 uint32_t hal_time_imx_calibrate_cycles_per_us(void);
 uint32_t hal_time_imx_cycles_per_us(void);
+/* Diagnostic reason for the last zero calibration result: 1 = no usable
+ * reference, 2 = too few GPT ticks, 3 = core rate too low, 4 = too high. */
+uint32_t hal_time_imx_calibration_error(void);
