@@ -117,10 +117,14 @@ static int begin(uint32_t base)
 
 static int finish(uint32_t base, int result, uint8_t bus, uint16_t step)
 {
+    uint32_t msr = *reg(base, MSR);
     *reg(base, MCR) = 2u;
     if (result != 0) {
         hal_debug_i2c[0]++;
-        hal_debug_i2c[2] = ((uint32_t)bus << 24) | step;
+        /* Preserve the LPI2C status before reset: bus / MSR low 16 / step.
+         * A failed send can be a NACK or a stalled FIFO at the same step. */
+        hal_debug_i2c[2] = ((uint32_t)bus << 24) |
+                           ((msr & 0xffffu) << 8) | (step & 0xffu);
         hal_debug_i2c[1]++;
         return -1;
     }

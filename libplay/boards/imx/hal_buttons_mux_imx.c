@@ -34,6 +34,7 @@ static uint8_t debounce[BUTTON_COUNT];
 static uint8_t pending_code, pending_axis, next_code, next_axis;
 static uint8_t pending_valid, scan_ready, settle_lock;
 static uint32_t last_tick_ms, adc_timeouts;
+static uint32_t select_mismatches[4];
 static uint8_t adc_wait_ticks;
 #if defined(LIBPLAY_BOARD_PLUS)
 static uint32_t direct_last_ms;
@@ -50,8 +51,20 @@ static void mux_select(uint8_t code)
                     ((uint32_t)((code >> 1) & 1u) << 24) |
                     ((uint32_t)((code >> 2) & 1u) << 16) |
                     ((uint32_t)((code >> 3) & 1u) << 17);
-    uint32_t dr = *reg(GPIO2, 0u);
-    *reg(GPIO2, 0u) = (dr & ~SELECT_MASK) | bits;
+    /* Stock Play+ writes GPIO DR_CLEAR/DR_SET for these four pins. Keep
+     * other GPIO2 outputs untouched while the control scan is running. */
+    *reg(GPIO2, 0x88u) = SELECT_MASK & ~bits;
+    *reg(GPIO2, 0x84u) = bits;
+}
+
+static void mux_check(uint8_t code)
+{
+    static const uint8_t pins[4] = {25u, 24u, 16u, 17u};
+    uint32_t psr = *reg(GPIO2, 8u);
+    for (unsigned bit = 0; bit < 4u; ++bit)
+        if (((psr >> pins[bit]) & 1u) != ((code >> bit) & 1u) &&
+            select_mismatches[bit] != UINT32_MAX)
+            select_mismatches[bit]++;
 }
 
 void hal_knobs_init(void)
@@ -117,6 +130,7 @@ void hal_buttons_mux_init(void)
     pending_valid = 0u;
     adc_wait_ticks = 0u;
     adc_timeouts = 0u;
+    for (unsigned bit = 0; bit < 4u; ++bit) select_mismatches[bit] = 0u;
     settle_lock = 0u;
     last_tick_ms = hal_millis();
     mux_select(0u);
@@ -150,6 +164,7 @@ int hal_buttons_mux_poll(void)
     uint32_t now = hal_millis();
     if (now == last_tick_ms) return 0;
     last_tick_ms = now;
+    mux_check(pending_code);
     if (pending_valid) {
         if (!hal_knobs_adc_ready()) {
             if (++adc_wait_ticks < 3u) return sample_button(pending_code);
@@ -192,6 +207,10 @@ const char *hal_buttons_mux_name(int channel)
     return (unsigned)channel < BUTTON_COUNT ? button_names[channel] : "?";
 }
 uint32_t hal_buttons_mux_adc_timeouts(void) { return adc_timeouts; }
+uint32_t hal_buttons_mux_select_mismatches(unsigned bit)
+{
+    return bit < 4u ? select_mismatches[bit] : 0u;
+}
 uint32_t hal_buttons_mux_direct_events(void)
 {
 #if defined(LIBPLAY_BOARD_PLUS)

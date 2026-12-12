@@ -45,7 +45,9 @@ void hal_encoder_init(void)
     *reg32(0x400fc068u) |= 3u << 30; /* GPIO2 clock */
     *reg32(0x400fc070u) |= 3u << 22; /* XBARA1 clock */
     *reg32(0x400fc078u) |= 3u << 24; /* ENC1 clock */
-    *reg32(0x401bc004u) &= ~((1u << 11) | (1u << 17));
+    /* XBAR17 is the signal on GPIO_B1_03, not GPIO2_IO17. The latter drives
+     * the control mux's high select bit and must remain an output. */
+    *reg32(0x401bc004u) &= ~(1u << 11);
     *reg32(0x401f8170u) = 0x11u; /* B0_13, XBAR11, input enabled */
     *reg32(0x401f8188u) = 0x11u; /* B1_03, XBAR17, input enabled */
     *reg32(0x401f862cu) = 3u;    /* XBAR17 daisy */

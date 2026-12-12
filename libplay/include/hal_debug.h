@@ -59,7 +59,8 @@ extern volatile uint32_t hal_debug_input[8];
 extern volatile uint32_t hal_debug_extra[4];
 extern volatile uint32_t hal_debug_misc[4];
 extern volatile uint32_t hal_debug_i2c[4];  /* [0] errors, [1] recoveries,
-                                             * [2] last error (bus<<24|code),
+                                             * [2] last error: K66 bus/code;
+                                             * M7 bus/MSR/step,
                                              * [3] successful transfers */
 
 /* SD driver internals (hal_sd.c), reported by 0x4B. */

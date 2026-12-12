@@ -46,19 +46,27 @@ void hal_keypad_init(void)
     int right = configure(2u, 1u);
     if (left == 0 && right == 0)
         status.ready = 1;
-    last_poll_ms = hal_millis() - 1u;
+    last_poll_ms = hal_millis() - (status.ready ? 1u : 20u);
 }
 
 int hal_keypad_poll(void)
 {
     status.polls++;
-    if (!status.ready) return 0;
+    /* The two chips have separate I2C buses. A failed initialization on one
+     * must not suppress events from the chip that did configure. `ready`
+     * retains its public meaning: both chips configured successfully. */
+    if (status.cfg[0] != 0xb9u && status.cfg[1] != 0xb9u) return 0;
     uint32_t now = hal_millis();
-    if (now == last_poll_ms) return 0;
+    /* A partial bring-up is a diagnostic/degraded mode. Keep the working
+     * chip usable without saturating the main loop with I2C transactions
+     * while the other bus is unavailable. Its FIFO retains key edges. */
+    uint32_t interval_ms = status.ready ? 1u : 20u;
+    if ((uint32_t)(now - last_poll_ms) < interval_ms) return 0;
     last_poll_ms = now;
 
     int pushed = 0;
     for (uint8_t chip = 0; chip < 2u; ++chip) {
+        if (status.cfg[chip] != 0xb9u) continue;
         uint8_t bus = chip ? 2u : 0u;
         uint8_t count = 0;
         if (hal_i2c_read_reg(bus, TCA_ADDR, 0x03u, &count) != 0)

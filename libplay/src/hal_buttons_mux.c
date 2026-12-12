@@ -208,6 +208,11 @@ uint32_t hal_buttons_mux_adc_timeouts(void)
 }
 
 uint32_t hal_buttons_mux_direct_events(void) { return 0u; }
+uint32_t hal_buttons_mux_select_mismatches(unsigned bit)
+{
+    (void)bit;
+    return 0u;
+}
 
 /* Interactive only: stop the pipeline, let the mux settle, take a blocking
  * reference read, then restart the pipeline at code 0/A.  The tick returns

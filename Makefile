@@ -152,6 +152,12 @@ $(eval $(call HOST_TEST,knob-test,tests/knobs/test_knobs.c libplay/src/hal_knobs
 $(eval $(call HOST_TEST,knob15-test,tests/knobs/test_knobs15.c libplay/src/hal_knobs15.c libplay/src/hal_knobs_map.c libplay/src/encoder_core.c))
 $(eval $(call HOST_TEST,touch-test,tests/touch/test_touch.c libplay/src/hal_touch.c libplay/src/hal_knobs_map.c))
 $(eval $(call HOST_TEST,led-test,tests/leds/test_leds.c libplay/src/hal_leds.c libplay/src/hal_keypad_map.c))
+build/keypad-partial-test: tests/keypad/test_imx_partial.c libplay/boards/imx/hal_keypad_imx.c libplay/include/hal_keypad.h
+	@mkdir -p $(dir $@)
+	$(HOST) -DLIBPLAY_BOARD_PLUS tests/keypad/test_imx_partial.c libplay/boards/imx/hal_keypad_imx.c -o $@
+keypad-partial-test: build/keypad-partial-test
+	./build/keypad-partial-test
+.PHONY: keypad-partial-test
 build/led-test-rt: tests/leds/test_leds.c libplay/src/hal_leds.c libplay/include/hal_leds.h
 	@mkdir -p $(dir $@)
 	$(HOST) -DLIBPLAY_BOARD_RT $< libplay/src/hal_leds.c -o $@
@@ -230,7 +236,7 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test led-test-rt led-test-plus led-frame-imx-test ui-test \
+test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test keypad-partial-test led-test-rt led-test-plus led-frame-imx-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:
