@@ -15,28 +15,30 @@ void hal_init(void)
 {
     hal_debug_stage = 0x10u;
     hal_debug_sub = 0u;
+    hal_boot_pad_marker_imx(4u);
     hal_time_imx_init();
+    hal_boot_pad_marker_imx(5u);
     if (hal_time_imx_calibrate_cycles_per_us() == 0u) {
         hal_debug_stage = 0xe6u;
-        hal_boot_pad_marker_imx(0x106u);
+        hal_boot_pad_marker_imx(16u);
         for (;;) { }
     }
-    hal_boot_pad_marker_imx(3u);
+    hal_boot_pad_marker_imx(6u);
     hal_exception_imx_init();
     hal_irq_priority_init();
-    hal_boot_pad_marker_imx(4u);
+    hal_boot_pad_marker_imx(7u);
 
     hal_debug_stage = 0x11u;
     hal_usb_init();
-    hal_boot_pad_marker_imx(5u);
+    hal_boot_pad_marker_imx(8u);
     hal_debug_stage = 0x12u;
 
     hal_i2c_init();
     hal_debug_stage = 0x19u;
     hal_input_init();
-    hal_boot_pad_marker_imx(6u);
+    hal_boot_pad_marker_imx(9u);
     hal_debug_stage = 0x1au;
     hal_systick_init();
-    hal_boot_pad_marker_imx(7u);
+    hal_boot_pad_marker_imx(10u);
     hal_debug_stage = 0x1cu;
 }

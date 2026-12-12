@@ -91,10 +91,12 @@ Reset_Handler:
 #ifdef LIBPLAY_BOOT_PAD_MARKER
     movs r0, #2
     bl hal_boot_pad_marker_imx
+    movs r0, #3
+    bl hal_boot_pad_marker_imx
 #endif
     bl hal_init
 #ifdef LIBPLAY_BOOT_PAD_MARKER
-    movs r0, #8
+    movs r0, #11
     bl hal_boot_pad_marker_imx
 #endif
     bl main
