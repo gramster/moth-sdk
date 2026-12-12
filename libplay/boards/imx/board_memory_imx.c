@@ -17,7 +17,11 @@
 void hal_boot_pad_marker_imx(uint32_t code)
 {
 #if defined(LIBPLAY_BOOT_PAD_MARKER_ONLY)
-    if (code != LIBPLAY_BOOT_PAD_MARKER_ONLY) return;
+    if (code != LIBPLAY_BOOT_PAD_MARKER_ONLY
+#if defined(LIBPLAY_BOOT_PAD_MARKER_ALSO)
+        && code != LIBPLAY_BOOT_PAD_MARKER_ALSO
+#endif
+        ) return;
 #endif
     /* The first entry is top-left on the physical Play+. A green entry
      * begins a stage count; an error uses a colored first entry and up
