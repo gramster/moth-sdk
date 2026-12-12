@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* GPT1 24 MHz reference timebase for Play RT and Play+. */
+/* GPT1 timebase for Play RT and Play+: oscillator, or IPG fallback. */
 #include "hal_time_imx.h"
 #include "hal_timer.h"
 #include "play_hal.h"
@@ -17,6 +17,8 @@
 #define GPT_CNT 0x24u
 #define GPT_SWR (1u << 15)
 #define GPT_RUN ((5u << 6) | (1u << 10) | (1u << 9) | (1u << 1) | 1u)
+#define CCM_BASE 0x400fc000u
+#define ANALOG_BASE 0x400d8000u
 #define DWT_DEMCR (*(volatile uint32_t *)(uintptr_t)0xe000edfcu)
 #define DWT_CTRL (*(volatile uint32_t *)(uintptr_t)0xe0001000u)
 #define DWT_CYCCNT (*(volatile uint32_t *)(uintptr_t)0xe0001004u)
@@ -25,22 +27,88 @@ static uint32_t previous_ticks;
 static uint32_t fractional_ticks;
 static uint64_t elapsed_us;
 static uint32_t core_cycles_per_us;
+static uint32_t gpt_hz;
+
+static uint32_t read32(uint32_t address)
+{
+    return *(volatile uint32_t *)(uintptr_t)address;
+}
+
+static uint32_t ipg_clock_hz(void)
+{
+    uint32_t cbcdr = read32(CCM_BASE + 0x14u);
+    uint32_t cbcmr = read32(CCM_BASE + 0x18u);
+    uint32_t pll2 = 24000000u * ((read32(ANALOG_BASE + 0x30u) & 1u) ? 22u : 20u);
+    uint32_t periph;
+    if (cbcdr & (1u << 25)) {
+        switch ((cbcmr >> 12) & 3u) {
+        case 0u: periph = 24000000u *
+            ((read32(ANALOG_BASE + 0x10u) & 1u) ? 22u : 20u); break;
+        case 1u: periph = 24000000u; break;
+        case 2u: periph = pll2; break;
+        default: return 0u;
+        }
+        periph /= ((cbcdr >> 27) & 7u) + 1u;
+    } else {
+        switch ((cbcmr >> 18) & 3u) {
+        case 0u: periph = pll2; break;
+        case 1u:
+        case 2u: {
+            uint32_t pfd = read32(ANALOG_BASE + 0x100u);
+            uint32_t frac = (cbcmr & (1u << 18)) ?
+                ((pfd >> 16) & 0x3fu) : (pfd & 0x3fu);
+            if (frac == 0u) return 0u;
+            periph = (uint32_t)((uint64_t)pll2 * 18u / frac);
+            break;
+        }
+        default:
+            periph = 12000000u * (read32(ANALOG_BASE) & 0x7fu) /
+                     ((read32(CCM_BASE + 0x10u) & 7u) + 1u);
+            break;
+        }
+    }
+    periph /= ((cbcdr >> 10) & 7u) + 1u;
+    return periph / (((cbcdr >> 8) & 3u) + 1u);
+}
 
 static volatile uint32_t *gpt(uint32_t offset)
 {
     return (volatile uint32_t *)(uintptr_t)(GPT1_BASE + offset);
 }
 
-void hal_time_imx_init(void)
+static void start_gpt(uint32_t control, uint32_t divider)
 {
-    *(volatile uint32_t *)(uintptr_t)0x400fc06cu |= 0x00f00000u;
     *gpt(GPT_CR) = 0u;
     *gpt(GPT_IR) = 0u;
     *gpt(GPT_CR) = GPT_SWR;
     for (uint32_t i = 0u; i < 100000u && (*gpt(GPT_CR) & GPT_SWR); ++i) { }
     *gpt(GPT_SR) = 0x3fu; /* write one to clear all six flags */
-    *gpt(GPT_PR) = 0u;
-    *gpt(GPT_CR) = GPT_RUN;
+    *gpt(GPT_PR) = divider - 1u;
+    *gpt(GPT_CR) = control;
+}
+
+void hal_time_imx_init(void)
+{
+    *(volatile uint32_t *)(uintptr_t)0x400fc06cu |= 0x00f00000u;
+    start_gpt(GPT_RUN, 1u);
+    gpt_hz = 24000000u;
+    uint32_t initial = *gpt(GPT_CNT);
+    for (volatile uint32_t i = 0u; i < 100000u; ++i) { }
+    int oscillator_stopped = *gpt(GPT_CNT) == initial;
+#if defined(LIBPLAY_TIME_FORCE_IPG)
+    oscillator_stopped = 1;
+#endif
+    if (oscillator_stopped) {
+        uint32_t ipg_hz = ipg_clock_hz();
+        uint32_t divider = (ipg_hz + 500000u) / 1000000u;
+        if (divider >= 1u && divider <= 4096u) {
+            start_gpt((1u << 6) | (1u << 9) | (1u << 1) | 1u,
+                      divider);
+            gpt_hz = ipg_hz / divider;
+        } else {
+            gpt_hz = 0u;
+        }
+    }
     previous_ticks = *gpt(GPT_CNT);
     fractional_ticks = 0u;
     elapsed_us = 0u;
@@ -56,11 +124,19 @@ uint64_t hal_micros(void)
     uint32_t ticks = *gpt(GPT_CNT);
     uint32_t delta = ticks - previous_ticks;
     previous_ticks = ticks;
-    elapsed_us += delta / 24u;
-    fractional_ticks += delta % 24u;
-    if (fractional_ticks >= 24u) {
-        fractional_ticks -= 24u;
-        elapsed_us++;
+    if (gpt_hz == 24000000u) {
+        elapsed_us += delta / 24u;
+        fractional_ticks += delta % 24u;
+        if (fractional_ticks >= 24u) {
+            fractional_ticks -= 24u;
+            elapsed_us++;
+        }
+    } else if (gpt_hz == 1000000u) {
+        elapsed_us += delta;
+    } else if (gpt_hz != 0u) {
+        uint64_t scaled = (uint64_t)delta * 1000000u + fractional_ticks;
+        elapsed_us += scaled / gpt_hz;
+        fractional_ticks = (uint32_t)(scaled % gpt_hz);
     }
     uint64_t result = elapsed_us;
     __asm volatile ("msr primask, %0" :: "r"(primask) : "memory");
@@ -71,17 +147,19 @@ uint32_t hal_millis(void) { return (uint32_t)(hal_micros() / 1000u); }
 
 uint32_t hal_time_imx_calibrate_cycles_per_us(void)
 {
+    if (gpt_hz < 1000000u) return 0u;
     uint32_t start_ticks = *gpt(GPT_CNT);
     uint32_t start_cycles = DWT_CYCCNT;
     uint32_t delta_ticks = 0u;
     for (uint32_t tries = 0u; tries < 100000000u; ++tries) {
         delta_ticks = *gpt(GPT_CNT) - start_ticks;
-        if (delta_ticks >= 240000u) break;
+        if (delta_ticks >= gpt_hz / 100u) break;
     }
-    if (delta_ticks < 240000u) return 0u;
+    if (delta_ticks < gpt_hz / 100u) return 0u;
     uint32_t delta_cycles = DWT_CYCCNT - start_cycles;
-    uint32_t measured = (uint32_t)(((uint64_t)delta_cycles * 24u +
-                                    delta_ticks / 2u) / delta_ticks);
+    uint32_t measured = (uint32_t)(((uint64_t)delta_cycles * gpt_hz +
+                                    (uint64_t)delta_ticks * 500000u) /
+                                   ((uint64_t)delta_ticks * 1000000u));
     if (measured < 24u || measured > 1200u) return 0u;
     core_cycles_per_us = measured;
     return measured;
