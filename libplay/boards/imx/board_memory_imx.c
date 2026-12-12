@@ -60,6 +60,21 @@ void hal_boot_pad_bits_imx(uint16_t bits)
     hal_ws2812_frame(rgb, 16);
     for (uint32_t i = 0u; i < 20000000u && hal_ws2812_busy(); ++i) { }
 }
+
+void hal_boot_pad_rgb_bits_imx(uint16_t red, uint16_t green, uint16_t blue)
+{
+    uint8_t rgb[16u * 3u] = {0};
+    for (uint32_t i = 0u; i < 16u; ++i) {
+        uint16_t bit = (uint16_t)(1u << i);
+        rgb[i * 3u] = (red & bit) ? 32u : 0u;
+        rgb[i * 3u + 1u] = (green & bit) ? 32u : 0u;
+        rgb[i * 3u + 2u] = (blue & bit) ? 32u : 0u;
+    }
+    hal_ws2812_init();
+    if (hal_led_imx_status() != 0u) return;
+    hal_ws2812_frame(rgb, 16);
+    for (uint32_t i = 0u; i < 20000000u && hal_ws2812_busy(); ++i) { }
+}
 #endif
 
 int board_memory_init(void)

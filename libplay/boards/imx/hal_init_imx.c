@@ -34,6 +34,48 @@ void hal_init(void)
     hal_boot_pad_bits_imx((uint16_t)(ratio > 0xffffu ? 0xffffu : ratio));
     for (;;) { }
 #endif
+#if defined(LIBPLAY_BOOT_TIME_CLOCK_PROBE)
+    /* RGB bit planes, LSB at the top-left pad: red = GPT prescaler readback,
+     * green = DWT/GPT ratio on the existing source, blue = ratio with the
+     * independent 32 kHz GPT source and no prescaler. All values are raw. */
+    volatile uint32_t *const gpt_cr =
+        (volatile uint32_t *)(uintptr_t)0x401ec000u;
+    volatile uint32_t *const gpt_pr =
+        (volatile uint32_t *)(uintptr_t)0x401ec004u;
+    volatile uint32_t *const gpt_sr =
+        (volatile uint32_t *)(uintptr_t)0x401ec008u;
+    volatile uint32_t *const gpt_ir =
+        (volatile uint32_t *)(uintptr_t)0x401ec00cu;
+    volatile uint32_t *const gpt_count =
+        (volatile uint32_t *)(uintptr_t)0x401ec024u;
+    volatile uint32_t *const dwt_count =
+        (volatile uint32_t *)(uintptr_t)0xe0001004u;
+    uint16_t prescaler = (uint16_t)(*gpt_pr & 0xfffu);
+    uint32_t ticks0 = *gpt_count;
+    uint32_t cycles0 = *dwt_count;
+    for (volatile uint32_t i = 0u; i < 1000000u; ++i) { }
+    uint32_t ticks1 = *gpt_count - ticks0;
+    uint32_t cycles1 = *dwt_count - cycles0;
+    uint32_t ratio1 = ticks1 ? cycles1 / ticks1 : 0xffffu;
+
+    *gpt_cr = 0u;
+    *gpt_ir = 0u;
+    *gpt_cr = 1u << 15;
+    for (uint32_t i = 0u; i < 100000u && (*gpt_cr & (1u << 15)); ++i) { }
+    *gpt_sr = 0x3fu;
+    *gpt_pr = 0u;
+    *gpt_cr = (4u << 6) | (1u << 9) | (1u << 1) | 1u;
+    ticks0 = *gpt_count;
+    cycles0 = *dwt_count;
+    for (volatile uint32_t i = 0u; i < 1000000u; ++i) { }
+    ticks1 = *gpt_count - ticks0;
+    cycles1 = *dwt_count - cycles0;
+    uint32_t ratio32k = ticks1 ? cycles1 / ticks1 : 0xffffu;
+    hal_boot_pad_rgb_bits_imx(prescaler,
+        (uint16_t)(ratio1 > 0xffffu ? 0xffffu : ratio1),
+        (uint16_t)(ratio32k > 0xffffu ? 0xffffu : ratio32k));
+    for (;;) { }
+#endif
 #if defined(LIBPLAY_BOOT_TIME_SOURCE_PROBE)
     /* Diagnostic only: inspect the oscillator setup, then try ipg_clk. */
     volatile uint32_t *const ccgr1 =

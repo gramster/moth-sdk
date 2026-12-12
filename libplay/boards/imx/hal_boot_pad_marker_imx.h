@@ -10,6 +10,7 @@
 void hal_boot_pad_marker_imx(uint32_t code);
 /* Diagnostic only: show a 16-bit value, least significant bit at top left. */
 void hal_boot_pad_bits_imx(uint16_t bits);
+void hal_boot_pad_rgb_bits_imx(uint16_t red, uint16_t green, uint16_t blue);
 #else
 static inline void hal_boot_pad_marker_imx(uint32_t code) { (void)code; }
 #endif
