@@ -145,10 +145,16 @@ void hal_ws2812_frame(const uint8_t *rgb, int n)
         uint8_t r = entry < (unsigned)n ? rgb[entry * 3u] : 0u;
         uint8_t g = entry < (unsigned)n ? rgb[entry * 3u + 1u] : 0u;
         uint8_t b = entry < (unsigned)n ? rgb[entry * 3u + 2u] : 0u;
-        /* Match the K66 HAL's RGB to GBR wire mapping provisionally. */
+        /* Physical Play+ RGB probe showed the G,B,R ordering below swaps
+         * red and blue. Keep RT's provisional order until tested there. */
         channels[entry * 3u] = g;
+#if defined(LIBPLAY_BOARD_PLUS)
+        channels[entry * 3u + 1u] = r;
+        channels[entry * 3u + 2u] = b;
+#else
         channels[entry * 3u + 1u] = b;
         channels[entry * 3u + 2u] = r;
+#endif
     }
     hal_led_frame_imx_encode(wire, channels);
     clean_dcache();

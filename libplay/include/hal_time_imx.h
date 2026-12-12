@@ -2,9 +2,10 @@
 #pragma once
 #include <stdint.h>
 
-/* GPT1 uses the 24 MHz oscillator where available, otherwise a measured
- * prescaled IPG root. Initialize before hal_millis()/hal_micros(); poll at
- * least once per GPT wrap interval (178 seconds at 24 MHz). */
+/* GPT1 uses the 24 MHz oscillator where available, otherwise the 32 kHz
+ * reference, with prescaled IPG as a last fallback. The 32 kHz path uses
+ * DWT for microsecond resolution after calibration; poll at least once
+ * per DWT wrap interval (about 8 seconds at a 500 MHz core clock). */
 void hal_time_imx_init(void);
 
 /* Measure DWT core cycles against 10 ms of GPT1 reference ticks. Returns

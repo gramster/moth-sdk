@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* GPT1 timebase for Play RT and Play+: oscillator, or IPG fallback. */
+/* GPT1 timebase for Play RT and Play+: 24 MHz, 32 kHz, or IPG fallback. */
 #include "hal_time_imx.h"
 #include "hal_timer.h"
 #include "play_hal.h"
@@ -17,6 +17,7 @@
 #define GPT_CNT 0x24u
 #define GPT_SWR (1u << 15)
 #define GPT_RUN ((5u << 6) | (1u << 10) | (1u << 9) | (1u << 1) | 1u)
+#define GPT_RUN_32K ((4u << 6) | (1u << 9) | (1u << 1) | 1u)
 #define CCM_BASE 0x400fc000u
 #define ANALOG_BASE 0x400d8000u
 #define DWT_DEMCR (*(volatile uint32_t *)(uintptr_t)0xe000edfcu)
@@ -27,6 +28,9 @@ static uint32_t previous_ticks;
 static uint32_t fractional_ticks;
 static uint64_t elapsed_us;
 static uint32_t core_cycles_per_us;
+static uint32_t core_hz;
+static uint32_t previous_cycles;
+static uint32_t fractional_cycles;
 static uint32_t gpt_hz;
 static uint32_t calibration_error;
 
@@ -96,9 +100,20 @@ void hal_time_imx_init(void)
     uint32_t initial = *gpt(GPT_CNT);
     for (volatile uint32_t i = 0u; i < 100000u; ++i) { }
     int oscillator_stopped = *gpt(GPT_CNT) == initial;
-#if defined(LIBPLAY_TIME_FORCE_IPG)
+#if defined(LIBPLAY_TIME_FORCE_IPG) || defined(LIBPLAY_TIME_FORCE_32K)
     oscillator_stopped = 1;
 #endif
+    if (oscillator_stopped) {
+#if !defined(LIBPLAY_TIME_FORCE_IPG)
+        /* Play+ hardware counts on this independent source even when its
+         * 24 MHz GPT input is stopped and its IPG rate is unexpectedly low. */
+        start_gpt(GPT_RUN_32K, 1u);
+        gpt_hz = 32768u;
+        initial = *gpt(GPT_CNT);
+        for (volatile uint32_t i = 0u; i < 100000u; ++i) { }
+        oscillator_stopped = *gpt(GPT_CNT) == initial;
+#endif
+    }
     if (oscillator_stopped) {
         uint32_t ipg_hz = ipg_clock_hz();
         uint32_t divider = (ipg_hz + 500000u) / 1000000u;
@@ -114,9 +129,12 @@ void hal_time_imx_init(void)
     fractional_ticks = 0u;
     elapsed_us = 0u;
     core_cycles_per_us = 0u;
+    core_hz = 0u;
     calibration_error = 0u;
     DWT_DEMCR |= 1u << 24;
     DWT_CTRL |= 1u;
+    previous_cycles = DWT_CYCCNT;
+    fractional_cycles = 0u;
 }
 
 uint64_t hal_micros(void)
@@ -126,7 +144,15 @@ uint64_t hal_micros(void)
     uint32_t ticks = *gpt(GPT_CNT);
     uint32_t delta = ticks - previous_ticks;
     previous_ticks = ticks;
-    if (gpt_hz == 24000000u) {
+    if (gpt_hz == 32768u && core_hz != 0u) {
+        uint32_t cycles = DWT_CYCCNT;
+        uint32_t delta_cycles = cycles - previous_cycles;
+        previous_cycles = cycles;
+        uint64_t scaled = (uint64_t)delta_cycles * 1000000u +
+                          fractional_cycles;
+        elapsed_us += scaled / core_hz;
+        fractional_cycles = (uint32_t)(scaled % core_hz);
+    } else if (gpt_hz == 24000000u) {
         elapsed_us += delta / 24u;
         fractional_ticks += delta % 24u;
         if (fractional_ticks >= 24u) {
@@ -150,7 +176,7 @@ uint32_t hal_millis(void) { return (uint32_t)(hal_micros() / 1000u); }
 uint32_t hal_time_imx_calibrate_cycles_per_us(void)
 {
     calibration_error = 0u;
-    if (gpt_hz < 1000000u) {
+    if (gpt_hz < 30000u) {
         calibration_error = 1u;
         return 0u;
     }
@@ -159,21 +185,32 @@ uint32_t hal_time_imx_calibrate_cycles_per_us(void)
     uint32_t delta_ticks = 0u;
     for (uint32_t tries = 0u; tries < 100000000u; ++tries) {
         delta_ticks = *gpt(GPT_CNT) - start_ticks;
-        if (delta_ticks >= gpt_hz / 100u) break;
+        if (delta_ticks >= gpt_hz / (gpt_hz == 32768u ? 10u : 100u)) break;
     }
-    if (delta_ticks < gpt_hz / 100u) {
+    if (delta_ticks < gpt_hz / (gpt_hz == 32768u ? 10u : 100u)) {
         calibration_error = 2u;
         return 0u;
     }
     uint32_t delta_cycles = DWT_CYCCNT - start_cycles;
-    uint32_t measured = (uint32_t)(((uint64_t)delta_cycles * gpt_hz +
-                                    (uint64_t)delta_ticks * 500000u) /
-                                   ((uint64_t)delta_ticks * 1000000u));
+    uint32_t measured_hz = (uint32_t)(((uint64_t)delta_cycles * gpt_hz +
+                                       delta_ticks / 2u) / delta_ticks);
+    uint32_t measured = (measured_hz + 500000u) / 1000000u;
     if (measured < 24u || measured > 1200u) {
         calibration_error = measured < 24u ? 3u : 4u;
         return 0u;
     }
     core_cycles_per_us = measured;
+    if (gpt_hz == 32768u) {
+        uint32_t ticks = *gpt(GPT_CNT);
+        uint32_t delta = ticks - previous_ticks;
+        uint64_t scaled = (uint64_t)delta * 1000000u + fractional_ticks;
+        elapsed_us += scaled / gpt_hz;
+        fractional_ticks = (uint32_t)(scaled % gpt_hz);
+        previous_ticks = ticks;
+        core_hz = measured_hz;
+        previous_cycles = DWT_CYCCNT;
+        fractional_cycles = 0u;
+    }
     return measured;
 }
 
