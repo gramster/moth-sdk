@@ -16,7 +16,10 @@
  * external SDRAM is not available at this point. */
 void hal_boot_pad_marker_imx(uint32_t code)
 {
-#if defined(LIBPLAY_BOOT_PAD_MARKER_ONLY)
+#if defined(LIBPLAY_BOOT_PAD_MARKER_RANGE_FIRST)
+    if (code < LIBPLAY_BOOT_PAD_MARKER_RANGE_FIRST ||
+        code > LIBPLAY_BOOT_PAD_MARKER_RANGE_LAST) return;
+#elif defined(LIBPLAY_BOOT_PAD_MARKER_ONLY)
     if (code != LIBPLAY_BOOT_PAD_MARKER_ONLY
 #if defined(LIBPLAY_BOOT_PAD_MARKER_ALSO)
         && code != LIBPLAY_BOOT_PAD_MARKER_ALSO

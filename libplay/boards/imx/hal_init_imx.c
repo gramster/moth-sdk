@@ -18,6 +18,21 @@ void hal_init(void)
     hal_boot_pad_marker_imx(4u);
     hal_time_imx_init();
     hal_boot_pad_marker_imx(5u);
+#if defined(LIBPLAY_BOOT_TIME_COUNTER_PROBE)
+    /* Report counter motion without entering the longer calibration path.
+     * 12 pads: both move; 13: GPT1 stopped; 14: DWT stopped; 15: both. */
+    volatile uint32_t *const gpt_count =
+        (volatile uint32_t *)(uintptr_t)0x401ec024u;
+    volatile uint32_t *const dwt_count =
+        (volatile uint32_t *)(uintptr_t)0xe0001004u;
+    uint32_t gpt_start = *gpt_count;
+    uint32_t dwt_start = *dwt_count;
+    for (volatile uint32_t i = 0u; i < 1000000u; ++i) { }
+    uint32_t code = 12u + (*gpt_count == gpt_start) +
+                    2u * (*dwt_count == dwt_start);
+    hal_boot_pad_marker_imx(code);
+    for (;;) { }
+#endif
     if (hal_time_imx_calibrate_cycles_per_us() == 0u) {
         hal_debug_stage = 0xe6u;
         hal_boot_pad_marker_imx(16u);
