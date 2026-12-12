@@ -18,6 +18,22 @@ void hal_init(void)
     hal_boot_pad_marker_imx(4u);
     hal_time_imx_init();
     hal_boot_pad_marker_imx(5u);
+#if defined(LIBPLAY_BOOT_TIME_RATIO_PROBE)
+    /* Report observed DWT cycles per GPT tick as 16 pad bits, LSB first.
+     * This avoids depending on the possibly incorrect inferred GPT rate. */
+    volatile uint32_t *const gpt_count =
+        (volatile uint32_t *)(uintptr_t)0x401ec024u;
+    volatile uint32_t *const dwt_count =
+        (volatile uint32_t *)(uintptr_t)0xe0001004u;
+    uint32_t start_ticks = *gpt_count;
+    uint32_t start_cycles = *dwt_count;
+    for (volatile uint32_t i = 0u; i < 1000000u; ++i) { }
+    uint32_t delta_ticks = *gpt_count - start_ticks;
+    uint32_t delta_cycles = *dwt_count - start_cycles;
+    uint32_t ratio = delta_ticks ? delta_cycles / delta_ticks : 0xffffu;
+    hal_boot_pad_bits_imx((uint16_t)(ratio > 0xffffu ? 0xffffu : ratio));
+    for (;;) { }
+#endif
 #if defined(LIBPLAY_BOOT_TIME_SOURCE_PROBE)
     /* Diagnostic only: inspect the oscillator setup, then try ipg_clk. */
     volatile uint32_t *const ccgr1 =

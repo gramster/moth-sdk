@@ -49,6 +49,17 @@ void hal_boot_pad_marker_imx(uint32_t code)
     hal_led_imx_diag_rearm();
 #endif
 }
+
+void hal_boot_pad_bits_imx(uint16_t bits)
+{
+    uint8_t rgb[16u * 3u] = {0};
+    for (uint32_t i = 0u; i < 16u; ++i)
+        if (bits & (1u << i)) rgb[i * 3u + 1u] = 32u;
+    hal_ws2812_init();
+    if (hal_led_imx_status() != 0u) return;
+    hal_ws2812_frame(rgb, 16);
+    for (uint32_t i = 0u; i < 20000000u && hal_ws2812_busy(); ++i) { }
+}
 #endif
 
 int board_memory_init(void)

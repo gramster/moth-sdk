@@ -8,6 +8,8 @@
  * values >= 0x100 encode a colored failure class and low nibble. */
 #if defined(LIBPLAY_BOOT_PAD_MARKER)
 void hal_boot_pad_marker_imx(uint32_t code);
+/* Diagnostic only: show a 16-bit value, least significant bit at top left. */
+void hal_boot_pad_bits_imx(uint16_t bits);
 #else
 static inline void hal_boot_pad_marker_imx(uint32_t code) { (void)code; }
 #endif
