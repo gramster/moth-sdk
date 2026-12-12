@@ -12,8 +12,11 @@
 #define GPT1_BASE 0x401ec000u
 #define GPT_CR 0x00u
 #define GPT_PR 0x04u
+#define GPT_SR 0x08u
+#define GPT_IR 0x0cu
 #define GPT_CNT 0x24u
-#define GPT_RUN ((5u << 6) | (1u << 10) | (1u << 9) | 1u)
+#define GPT_SWR (1u << 15)
+#define GPT_RUN ((5u << 6) | (1u << 10) | (1u << 9) | (1u << 1) | 1u)
 #define DWT_DEMCR (*(volatile uint32_t *)(uintptr_t)0xe000edfcu)
 #define DWT_CTRL (*(volatile uint32_t *)(uintptr_t)0xe0001000u)
 #define DWT_CYCCNT (*(volatile uint32_t *)(uintptr_t)0xe0001004u)
@@ -32,6 +35,10 @@ void hal_time_imx_init(void)
 {
     *(volatile uint32_t *)(uintptr_t)0x400fc06cu |= 0x00f00000u;
     *gpt(GPT_CR) = 0u;
+    *gpt(GPT_IR) = 0u;
+    *gpt(GPT_CR) = GPT_SWR;
+    for (uint32_t i = 0u; i < 100000u && (*gpt(GPT_CR) & GPT_SWR); ++i) { }
+    *gpt(GPT_SR) = 0x3fu; /* write one to clear all six flags */
     *gpt(GPT_PR) = 0u;
     *gpt(GPT_CR) = GPT_RUN;
     previous_ticks = *gpt(GPT_CNT);

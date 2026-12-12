@@ -33,6 +33,17 @@ void hal_init(void)
     hal_boot_pad_marker_imx(code);
     for (;;) { }
 #endif
+#if defined(LIBPLAY_BOOT_TIME_GPT_GUARD)
+    /* Diagnostic: detect a stopped GPT before the 10 ms calibration wait. */
+    volatile uint32_t *const gpt_count =
+        (volatile uint32_t *)(uintptr_t)0x401ec024u;
+    uint32_t gpt_start = *gpt_count;
+    for (volatile uint32_t i = 0u; i < 1000000u; ++i) { }
+    if (*gpt_count == gpt_start) {
+        hal_boot_pad_marker_imx(13u);
+        for (;;) { }
+    }
+#endif
     if (hal_time_imx_calibrate_cycles_per_us() == 0u) {
         hal_debug_stage = 0xe6u;
         hal_boot_pad_marker_imx(16u);
