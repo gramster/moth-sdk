@@ -70,6 +70,33 @@ class M7ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exceeds stock application"):
                 image.package("rt", new_rt + b"X" * len(old_rt), b"", stock)
 
+    def test_plus_stock_layout_and_validation(self):
+        origin = 0x60030000
+        stock_app = (0x20060000).to_bytes(4, "little") + \
+                    (origin + 9).to_bytes(4, "little") + bytes(range(24))
+        stock = stream(origin, stock_app, origin + 9)
+        self.assertEqual(image.checked_plus_stock(stock), stock)
+        app = (0x20040000).to_bytes(4, "little") + \
+              (origin + 13).to_bytes(4, "little") + b"NEWBYTES"
+        with patch.object(image, "vector_from_elf",
+                          return_value=(origin, app[:8])):
+            result = image.package("plus", app, b"", stock_plus=stock)
+            with self.assertRaisesRegex(ValueError, "only for Play\\+"):
+                image.package("rt", app, b"", stock_plus=stock)
+        old_lines, new_lines = stock.splitlines(), result.splitlines()
+        self.assertEqual(len(old_lines), len(new_lines))
+        self.assertTrue(all(a[1:9] == b[1:9] for a, b in zip(old_lines, new_lines)))
+        self.assertTrue(all(sum(bytes.fromhex(b[1:].decode())) & 0xff == 0
+                            for b in new_lines))
+        data = b"".join(bytes.fromhex(line[9:-2].decode()) for line in new_lines
+                        if line[7:9] == b"00")
+        self.assertEqual(data, app + b"\xff" * (len(stock_app) - len(app)))
+        self.assertIn(b":040000056003000D", result)
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            image.checked_plus_stock(stock.replace(b":10000000", b":10000001", 1))
+        with self.assertRaisesRegex(ValueError, "records after EOF"):
+            image.checked_plus_stock(stock + stock)
+
     def test_rejects_damaged_or_wrong_stock(self):
         stock = stock_fixture()
         with self.assertRaisesRegex(ValueError, "two complete streams"):
@@ -107,6 +134,13 @@ class M7ImageTests(unittest.TestCase):
         first = image.k66_companion(stock)
         self.assertTrue(stock.startswith(first))
         self.assertLess(len(first), len(stock))
+
+    def test_local_plus_stock_when_supplied(self):
+        path = os.environ.get("PLAY_PLUS_STOCK_PPF")
+        if not path:
+            self.skipTest("set PLAY_PLUS_STOCK_PPF for a local stock image")
+        stock = Path(path).read_bytes()
+        self.assertEqual(image.checked_plus_stock(stock), stock)
 
 
 if __name__ == "__main__":

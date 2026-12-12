@@ -79,6 +79,12 @@ user-supplied stock file. The resulting file remains
 an offline candidate until loader acceptance and recovery are tested on the
 physical board.
 
+For Play+, pass `--stock-plus-ppf /path/to/your/PlayPlus_v1.3.0.ppf` to retain
+that file's single-stream HEX record layout. The packager validates its
+origin, continuity, vector/start agreement and checksums before replacing
+the application bytes and padding the remainder with erased flash. It does
+not add a signature or establish bootloader acceptance.
+
 The logical LED frame now follows the selected board: the hardware-tested
 K66 Moth driver addresses two 24-bit wire slots per keypad position (322
 total), while both M7 stock images use one 48-byte entry per position (161
