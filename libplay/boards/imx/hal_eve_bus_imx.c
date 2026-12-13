@@ -76,6 +76,19 @@ uint32_t hal_eve_bus_imx_init(void)
     return 0u;
 }
 
+void hal_eve_bus_imx_fast_mode(void)
+{
+    if (status) return;
+    /* The panel is initialized at the slow probe rate. With the selected
+     * 57.6 MHz root, SCKDIV=4 gives 9.6 MHz for display command streams.
+     * Stop LPSPI3 with CS high before changing the timing register. */
+    *reg(GPIO1_BASE) |= EVE_CS;
+    *reg(LPSPI3_BASE + 0x10u) = 0u;
+    *reg(LPSPI3_BASE + 0x40u) = 0x04040404u;
+    *reg(LPSPI3_BASE + 0x60u) = 7u;
+    *reg(LPSPI3_BASE + 0x10u) = 1u;
+}
+
 static void delay_cycles(uint32_t count)
 {
     for (volatile uint32_t i = 0u; i < count; i++) {

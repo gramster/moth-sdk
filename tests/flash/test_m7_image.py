@@ -70,6 +70,39 @@ class M7ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exceeds stock application"):
                 image.package("rt", new_rt + b"X" * len(old_rt), b"", stock)
 
+    def test_rt_stock_boot_layout(self):
+        first = image.k66_companion(stock_fixture())
+        stock_rt = bytearray(b"\xff" * 0x500)
+        stock_rt[:8] = (0x20060000).to_bytes(4, "little") + \
+                       (0x6002032d).to_bytes(4, "little")
+        stock_rt[0x32c:0x330] = bytes.fromhex("72 b6 1f 4b")
+        stock = first + stream(0x60020000, stock_rt, 0x6002032d)
+        app = (0x20040000).to_bytes(4, "little") + \
+              (0x6002072d).to_bytes(4, "little") + b"RT APP"
+        with patch.object(image, "vector_from_elf",
+                          return_value=(0x60020400, app[:8])):
+            result = image.package("rt", app, b"", stock,
+                                   rt_stock_boot=True)
+        self.assertTrue(result.startswith(first))
+        rows = result[len(first):].splitlines()
+        self.assertEqual(len(rows), len(stock[len(first):].splitlines()))
+        data = b"".join(bytes.fromhex(row[9:-2].decode()) for row in rows
+                        if row[7:9] == b"00")
+        self.assertEqual(data[:8], stock_rt[:8])
+        self.assertEqual(data[0x32c:0x330], bytes.fromhex("00 f0 fe b9"))
+        self.assertEqual(data[0x400:0x400 + len(app)], app)
+        self.assertEqual(data[0x400 + len(app):],
+                         b"\xff" * (len(stock_rt) - 0x400 - len(app)))
+        self.assertIn(b":040000056002032D", result)
+        bad_stock_rt = bytearray(stock_rt)
+        bad_stock_rt[0x32c] = 0
+        bad_stock = first + stream(0x60020000, bad_stock_rt, 0x6002032d)
+        with patch.object(image, "vector_from_elf",
+                          return_value=(0x60020400, app[:8])):
+            with self.assertRaisesRegex(ValueError, "stock RT v1.6.0"):
+                image.package("rt", app, b"", bad_stock,
+                              rt_stock_boot=True)
+
     def test_plus_stock_layout_and_validation(self):
         origin = 0x60030000
         stock_app = (0x20060000).to_bytes(4, "little") + \

@@ -12,6 +12,9 @@
  * exercised on the board.  8.3 names only.
  */
 #include "fat32.h"
+#if defined(LIBPLAY_FATFS)
+#include "fatfs_bridge.h"
+#endif
 
 #include <string.h>
 
@@ -363,6 +366,15 @@ int fat32_mount(fat32_t *fs, const fat32_dev_t *dev)
     }
     if (read_sector(fs, bpb_lba) != 0) return -1;
     const uint8_t *b = fs->sector;
+    /* Distinguish a readable exFAT card from an absent or failing block
+     * device. Applications can report the unsupported format accurately. */
+    if (memcmp(b + 3, "EXFAT   ", 8) == 0) {
+#if defined(LIBPLAY_FATFS)
+        return fatfs_bridge_mount(fs);
+#else
+        return -2;
+#endif
+    }
     fs->bps = rd16(b + 11);
     fs->spc = b[13];
     fs->reserved = rd16(b + 14);
@@ -388,6 +400,9 @@ int fat32_mount(fat32_t *fs, const fat32_dev_t *dev)
 
 int fat32_list(fat32_t *fs, const char *path, fat32_list_cb cb, void *ctx)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_list(fs, path, cb, ctx);
+#endif
     uint32_t cluster;
     if (find_dir(fs, path, &cluster) != 0) return -1;
     uint32_t c = cluster;
@@ -442,6 +457,9 @@ static int read_sectors(fat32_t *fs, uint32_t lba, uint8_t *dst,
 int fat32_read_file(fat32_t *fs, const char *path, void *buf, uint32_t cap,
                     uint32_t *len)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_read_file(fs, path, buf, cap, len);
+#endif
     uint8_t raw[32], attr = 0;
     uint32_t first = 0, size = 0;
     if (find_path(fs, path, NULL, NULL, raw, &attr, &first, &size) != 0) {
@@ -502,6 +520,9 @@ int fat32_read_file(fat32_t *fs, const char *path, void *buf, uint32_t cap,
 int fat32_write_file(fat32_t *fs, const char *path, const void *data,
                      uint32_t len)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_write_file(fs, path, data, len);
+#endif
     char parent[128], name[64];
     if (split_path(path, parent, name) != 0) return -1;
     uint32_t parent_cluster = fs->root_cluster;
@@ -564,6 +585,9 @@ int fat32_write_file(fat32_t *fs, const char *path, const void *data,
 
 int fat32_rename(fat32_t *fs, const char *oldpath, const char *newname)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_rename(fs, oldpath, newname);
+#endif
     uint32_t lba = 0, off = 0;
     uint8_t raw[32];
     if (find_path(fs, oldpath, &lba, &off, raw, NULL, NULL, NULL) != 0) {
@@ -581,6 +605,9 @@ int fat32_rename(fat32_t *fs, const char *oldpath, const char *newname)
 
 int fat32_unlink(fat32_t *fs, const char *path)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_unlink(fs, path);
+#endif
     uint32_t lba = 0, off = 0;
     uint8_t raw[32];
     if (find_path(fs, path, &lba, &off, raw, NULL, NULL, NULL) != 0) {
@@ -598,6 +625,9 @@ int fat32_unlink(fat32_t *fs, const char *path)
 /* ---------------------------------------------------------------- stream -- */
 int fat32_open_read(fat32_t *fs, const char *path, fat32_file_t *f)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_open_read(fs, path, f);
+#endif
     if (fs == NULL || path == NULL || f == NULL) return -1;
     memset(f, 0, sizeof *f);
     uint32_t dir_lba = 0, dir_off = 0, first = 0, size = 0;
@@ -617,6 +647,9 @@ int fat32_open_read(fat32_t *fs, const char *path, fat32_file_t *f)
 
 int fat32_open_write(fat32_t *fs, const char *path, fat32_file_t *f)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_open_write(fs, path, 0u, f);
+#endif
     char parent[128], name[64];
     if (fs == NULL || path == NULL || f == NULL) return -1;
     if (split_path(path, parent, name) != 0) return -1;
@@ -659,6 +692,9 @@ int fat32_open_write(fat32_t *fs, const char *path, fat32_file_t *f)
 int fat32_open_write_size(fat32_t *fs, const char *path, uint32_t size,
                           fat32_file_t *f)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_open_write(fs, path, size, f);
+#endif
     char parent[128], name[64];
     if (fs == NULL || path == NULL || f == NULL) return -1;
     if (split_path(path, parent, name) != 0) return -1;
@@ -716,6 +752,9 @@ int fat32_open_write_size(fat32_t *fs, const char *path, uint32_t size,
 
 int fat32_file_read(fat32_file_t *f, void *buf, uint32_t n, uint32_t *got)
 {
+#if defined(LIBPLAY_FATFS)
+    if (f && f->fs && f->fs->exfat) return fatfs_bridge_file_read(f, buf, n, got);
+#endif
     if (got) *got = 0;
     if (f == NULL || f->fs == NULL || f->mode != 0 || f->error || buf == NULL)
         return -1;
@@ -765,6 +804,9 @@ static int file_write_sector(fat32_file_t *f, uint32_t lba, const uint8_t *buf)
 
 int fat32_file_write(fat32_file_t *f, const void *buf, uint32_t n, uint32_t *put)
 {
+#if defined(LIBPLAY_FATFS)
+    if (f && f->fs && f->fs->exfat) return fatfs_bridge_file_write(f, buf, n, put);
+#endif
     if (put) *put = 0;
     if (f == NULL || f->fs == NULL || f->mode != 1 || f->error || buf == NULL)
         return -1;
@@ -812,6 +854,9 @@ int fat32_file_write(fat32_file_t *f, const void *buf, uint32_t n, uint32_t *put
 
 int fat32_file_sync(fat32_file_t *f)
 {
+#if defined(LIBPLAY_FATFS)
+    if (f && f->fs && f->fs->exfat) return fatfs_bridge_file_sync(f);
+#endif
     if (f == NULL || f->fs == NULL || f->error) return -1;
     if (f->mode == 1 && f->sector_valid && f->pos != 0) {
         uint32_t within = f->pos % 512u;
@@ -830,6 +875,9 @@ int fat32_file_sync(fat32_file_t *f)
 
 int fat32_file_close(fat32_file_t *f)
 {
+#if defined(LIBPLAY_FATFS)
+    if (f && f->fs && f->fs->exfat) return fatfs_bridge_file_close(f);
+#endif
     if (f == NULL || f->fs == NULL || f->error) return -1;
     if (f->mode == 1) {
         if (fat32_file_sync(f) != 0) return -1;
@@ -848,6 +896,9 @@ int fat32_file_close(fat32_file_t *f)
 
 int fat32_file_set_pos(fat32_file_t *f, uint32_t pos)
 {
+#if defined(LIBPLAY_FATFS)
+    if (f && f->fs && f->fs->exfat) return fatfs_bridge_file_set_pos(f, pos);
+#endif
     if (f == NULL || f->fs == NULL || f->mode != 0) return -1;
     if (pos > f->size) return -1;
     uint32_t c = f->first_cluster;
@@ -864,6 +915,9 @@ int fat32_file_set_pos(fat32_file_t *f, uint32_t pos)
 /* ---------------------------------------------------------------- atomic -- */
 int fat32_exists(fat32_t *fs, const char *path)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_exists(fs, path);
+#endif
     if (fs == NULL || path == NULL) return 0;
     return find_path(fs, path, NULL, NULL, NULL, NULL, NULL, NULL) == 0;
 }
@@ -916,12 +970,18 @@ int fat32_sibling_name(const char *path, const char *ext, char *out, int cap)
 
 static int dev_sync(fat32_t *fs)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_sync(fs);
+#endif
     if (fat_flush(fs) != 0) return -1;
     return fs->dev.sync ? fs->dev.sync(fs->dev.ctx) : 0;
 }
 
 int fat32_sync(fat32_t *fs)
 {
+#if defined(LIBPLAY_FATFS)
+    if (fs && fs->exfat) return fatfs_bridge_sync(fs);
+#endif
     if (fs == NULL) return -1;
     return dev_sync(fs);
 }

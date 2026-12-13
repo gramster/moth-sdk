@@ -4,8 +4,7 @@
 
 This checks the board origin, reset vector, FlexRAM stack bound, and flash
 window. A user-supplied stock PPF can provide the original Play's unchanged
-K66 companion and the known RT or Play+ HEX record layout. Bootloader
-acceptance and recovery remain unverified.
+K66 companion and the known RT or Play+ HEX record layout.
 """
 import argparse
 import re
@@ -43,6 +42,10 @@ def board_contracts():
 BOARDS = board_contracts()
 DTCM_START = 0x20000000
 DTCM_END = 0x20040000
+RT_BOOT_BLOCK_BYTES = 0x400
+RT_STOCK_RESET = 0x6002032d
+RT_RELOCATED_RESET = 0x6002072d
+RT_BOOT_BRANCH = bytes.fromhex("00 f0 fe b9")
 
 
 def k66_companion(stock: bytes) -> bytes:
@@ -255,9 +258,68 @@ def vector_from_elf(elf: bytes) -> tuple[int, bytes]:
     raise ValueError("ELF has no vector section")
 
 
+def stock_rt_boot_block(stock_rt: bytes) -> bytes:
+    """Read the first RT application block from an already validated PPF."""
+    block = bytearray(RT_BOOT_BLOCK_BYTES)
+    present = bytearray(RT_BOOT_BLOCK_BYTES)
+    base = 0
+    origin = BOARDS["rt"][0]
+    for line in stock_rt.splitlines():
+        row = bytes.fromhex(line[1:].decode("ascii"))
+        offset = int.from_bytes(row[1:3], "big")
+        if row[3] == 4:
+            base = int.from_bytes(row[4:6], "big") << 16
+        elif row[3] == 2:
+            base = int.from_bytes(row[4:6], "big") << 4
+        elif row[3] == 0:
+            address = base + offset - origin
+            for index, value in enumerate(row[4:-1]):
+                dest = address + index
+                if 0 <= dest < len(block):
+                    block[dest] = value
+                    present[dest] = 1
+    if not all(present):
+        raise ValueError("stock RT first boot block is incomplete")
+    if struct.unpack_from("<II", block) != (0x20060000, RT_STOCK_RESET) or \
+            block[0x32c:0x330] != bytes.fromhex("72 b6 1f 4b"):
+        raise ValueError("stock RT v1.6.0 boot block is required")
+    return bytes(block)
+
+
+def package_rt_stock_boot(binary: bytes, elf: bytes, stock_play: bytes) -> bytes:
+    """Package the physical-booted RT layout with its stock first block.
+
+    The app is linked 1 KiB above the normal origin. The stock reset vector
+    and metadata remain intact; its first instruction branches to Moth's
+    reset handler. Polyend's bytes come only from the caller's stock PPF.
+    """
+    origin, window = BOARDS["rt"]
+    app_origin = origin + RT_BOOT_BLOCK_BYTES
+    vector_address, vector = vector_from_elf(elf)
+    if vector_address != app_origin or not binary.startswith(vector):
+        raise ValueError("RT relocated ELF vector origin or binary mismatch")
+    if len(binary) < 8 or len(binary) > window - RT_BOOT_BLOCK_BYTES:
+        raise ValueError("RT relocated binary outside application window")
+    stack, reset = struct.unpack_from("<II", binary)
+    if not DTCM_START < stack <= DTCM_END or stack & 7 or \
+            reset != RT_RELOCATED_RESET:
+        raise ValueError("RT relocated stack or reset vector mismatch")
+    companion = k66_companion(stock_play)
+    block = bytearray(stock_rt_boot_block(stock_play[len(companion):]))
+    block[0x32c:0x330] = RT_BOOT_BRANCH
+    hybrid = bytes(block) + binary
+    return companion + image_in_stock_layout(
+        stock_play[len(companion):], hybrid, origin, RT_STOCK_RESET)
+
+
 def package(board: str, binary: bytes, elf: bytes,
             stock_play: Optional[bytes] = None,
-            stock_plus: Optional[bytes] = None) -> bytes:
+            stock_plus: Optional[bytes] = None,
+            rt_stock_boot: bool = False) -> bytes:
+    if rt_stock_boot:
+        if board != "rt" or stock_play is None or stock_plus is not None:
+            raise ValueError("RT stock boot requires original Play stock PPF")
+        return package_rt_stock_boot(binary, elf, stock_play)
     if stock_play is not None and board != "rt":
         raise ValueError("K66 companion is valid only for original Play RT")
     if stock_plus is not None and board != "plus":
@@ -296,14 +358,18 @@ def main() -> None:
                         help="user-supplied original Play PPF for unchanged K66 stream")
     parser.add_argument("--stock-plus-ppf", type=Path,
                         help="user-supplied Play+ PPF for stock HEX record layout")
+    parser.add_argument("--rt-stock-boot", action="store_true",
+                        help="use the physically booted Play RT v1.6.0 first-block layout")
     args = parser.parse_args()
     binary = args.input.read_bytes()
     image = package(args.board, binary, args.elf.read_bytes(),
                     args.stock_play_ppf.read_bytes() if args.stock_play_ppf else None,
-                    args.stock_plus_ppf.read_bytes() if args.stock_plus_ppf else None)
+                    args.stock_plus_ppf.read_bytes() if args.stock_plus_ppf else None,
+                    args.rt_stock_boot)
     args.output.write_bytes(image)
     print(f"{args.board}: {len(binary)} binary bytes -> {args.output} "
-          f"({len(image)} HEX bytes); offline structure only"
+          f"({len(image)} HEX bytes); "
+          f"{'RT stock boot layout' if args.rt_stock_boot else 'offline structure only'}"
           f"{' with preserved K66 stream and RT layout' if args.stock_play_ppf else ''}"
           f"{' with stock Play+ layout' if args.stock_plus_ppf else ''}")
 

@@ -12,11 +12,14 @@ and the [standalone app example](apps/README.md).
 For the current cross-board API surface and K66-only calls still declared in
 the historical `play_hal.h`, see [API portability](docs/API_PORTABILITY.md).
 
-The K66 firmware drivers are the only tested device backend. `hal_board_info()`
-now records the distinct K66, original Play RT, and Play+ application origins
-and external RAM banks; see `libplay/include/hal_board.h`. RT and Play+ hardware
-backends, image packaging, and hardware verification remain in progress. The
-board profile does not make a K66 firmware image portable to an RT board.
+Moth's Lean build has been tested on physical Play RT and Play+ units.
+Use the stock-boot layout for RT and the Play+ layout for Plus. The boards
+have distinct application origins and external RAM banks, exposed through
+`hal_board_info()` in `libplay/include/hal_board.h`. Each requires its own image.
+The i.MX backend uses keypad interrupt wakeups with foreground FIFO draining,
+bounded I²C transactions and a recovery poll. Set `LP_IMX_FATFS=1` before
+including the i.MX manifest to enable the FatFs bridge for FAT32 and exFAT.
+The K66 build keeps its existing FAT32 implementation.
 For M7 application builds, `libplay/boards/imx/app_sources.mk` also exports
 the Cortex-M7 flags, board defines, application origins and flash windows.
 Applications can include that manifest instead of repeating those values.
@@ -51,7 +54,8 @@ banks with `make memory-check`; this uses a probe-only safe FlexSPI clock state
 because PlayEmu starts without Polyend's loader. These checks do not establish
 the clock state or SDRAM timing on physical RT and Play+ boards. The full Moth
 application now links and boots in PlayEmu on both M7 targets with a serialized
-project and audible PCM; neither image has been tested on hardware.
+project and audible PCM. Play+ and the RT stock-boot diagnostic have also
+booted on physical hardware.
 
 The RT1062's configurable FlexRAM is 512 KiB total. The SDK M7 reset entry
 selects 128 KiB ITCM, 256 KiB DTCM and 128 KiB OCRAM before copying data or
@@ -61,23 +65,26 @@ corresponding TCM bounds;
 the separate fixed 512 KiB OCRAM remains available at `0x20200000`. Moth's
 QEMU integration checks the FlexRAM register writes and linker stack top.
 The vector table reserves IRQs 0..175, covering the RT1062's named sources
-through IRQ 173, and places reset code at application offset `0x300`.
+through IRQ 173. The RT reset code begins at image offset `0x32c`.
 
 `tools/make_m7_image.py` emits a single-stream Intel HEX candidate. For
 example, run `python3 tools/make_m7_image.py --board plus --elf app.elf --input app.bin --output app-offline.ppf`. It
 checks the ELF vector origin against the selected board, confirms the binary
 contains those vectors, and checks the reset, stack and flash bounds. The
-result is for offline inspection until each board's bootloader acceptance
-and recovery procedure have been established. For original Play RT, pass
+plain image is for offline inspection. For original Play RT, pass
 `--stock-play-ppf /path/to/your/PolyendPlay_v1.6.0.ppf` to preserve the
 user-supplied stock K66 stream byte for byte. The generated RT stream keeps
 the stock record positions, lengths and address records, replacing their data
 and start address while padding the unused RT window with `0xff`.
+The plain RT image has returned to recovery on physical hardware. For the
+physically booted layout, link the application at `0x60020400` and pass
+`--rt-stock-boot` as well. This preserves the supplied stock application's
+first 1 KiB and branches from its reset entry to Moth. The stock PPF must
+contain the Play RT v1.6.0 boot block. Moth's matching build target is
+`m7-package-rt-stock-boot`.
 The packager checks both source streams and rejects unsafe K66 flash
 configuration. The SDK does not bundle Polyend firmware; the output uses the
-user-supplied stock file. The resulting file remains
-an offline candidate until loader acceptance and recovery are tested on the
-physical board.
+user-supplied stock file.
 
 For Play+, pass `--stock-plus-ppf /path/to/your/PlayPlus_v1.3.0.ppf` to retain
 that file's single-stream HEX record layout. The packager validates its
@@ -119,8 +126,8 @@ physical DIN jacks and transmit polarity have not been measured.
 Play+ also exposes its separate active-high GPIO1_IO20 input as
 `HAL_EV_BUTTON` ID 20, outside the twelve-channel button mux. The SDK polls
 it every 50 ms, reports press and release edges, and identifies it as
-`direct12` through `hal_buttons_mux_name(12)`. The physical label and role
-remain unknown; applications can decide how to use the event.
+`direct12` through `hal_buttons_mux_name(12)`. This is the power button.
+Applications decide how long to hold it before calling `hal_power_off()`.
 
 The physical Play+ input survey now configures both TCA8418 keypads: each
 returns CFG `0xB9`, with no I2C errors and pad events arriving. The original

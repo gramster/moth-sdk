@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Emulator probe exercises the production RT/Play+ keypad backend. */
 #include "hal_board.h"
+#include "hal_cpu.h"
 #include "hal_keypad.h"
 #include "hal_encoder.h"
 #include "play_hal.h"
@@ -8,6 +9,9 @@
 
 static volatile uint32_t *const marker = (volatile uint32_t *)0x20000000u;
 static uint32_t milliseconds;
+
+/* The emulator probe has no board clock calibration. */
+uint32_t hal_cpu_cycles_per_us(void) { return 600u; }
 
 uint32_t hal_millis(void) { return milliseconds; }
 uint64_t hal_micros(void)
@@ -31,6 +35,7 @@ int main(void)
     marker[2] = board->app_origin;
     marker[3] = board->ext_ram_base;
     marker[4] = marker[5] = marker[6] = marker[7] = 0u;
+    hal_cpu_cycle_counter_start();
     hal_keypad_init();
     hal_keypad_status_t status;
     hal_keypad_get_status(&status);

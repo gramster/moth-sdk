@@ -81,7 +81,13 @@ static uint32_t command(unsigned index, uint32_t argument,
     if (response_type) {
         flags |= (response_type == 2u ? 1u :
                   response_type == 4u ? 3u : 2u) << 16;
-        if (response_type != 3u) flags |= XF_CCCEN | XF_CICEN;
+        /* R2 is a 136-bit CID/CSD response with CRC but no command-index
+         * field. Enabling CICEN makes real USDHC report CIE on CMD2/CMD9;
+         * the QEMU SDHCI model does not currently reject this. NXP's USDHC
+         * driver also uses CCCEN without CICEN for R2. */
+        if (response_type != 3u) flags |= XF_CCCEN;
+        if (response_type != 2u && response_type != 3u)
+            flags |= XF_CICEN;
     }
     *reg(USDHC + 0x08u) = argument;
     *reg(USDHC + 0x0cu) = flags | extra;
@@ -117,7 +123,8 @@ static uint64_t csd_sectors(const uint32_t csd[4])
 
 int hal_sd_ready(void)
 {
-    if ((*reg(GPIO3 + 0x08u) & (1u << 2)) != 0u) card_ready = 0u;
+    hal_sd_dbg[4] = *reg(GPIO3 + 0x08u); /* current card-detect level */
+    if ((hal_sd_dbg[4] & (1u << 2)) != 0u) card_ready = 0u;
     return card_ready != 0u;
 }
 
@@ -135,21 +142,51 @@ int hal_sd_set_clock(int fast)
     return 0;
 }
 
+static int sd_init_fail(void)
+{
+    hal_sd_init_rc = UINT32_MAX;
+    hal_sd_last_fail.sub = hal_sd_init_sub;
+    hal_sd_last_fail.irqstat = *reg(USDHC + 0x30u);
+    hal_sd_last_fail.prsstat = *reg(USDHC + 0x24u);
+    return -1;
+}
+
 int hal_sd_init(void)
 {
     card_ready = 0u;
     active_write = 0;
     active_multi = 0;
-    hal_sd_init_rc = 0u;
+    hal_sd_init_rc = UINT32_MAX;
+    hal_sd_init_sub = 1u;
+    hal_sd_last_fail.code = 0u;
+    /* This driver polls USDHC1. The bootloader can leave a card-insertion
+     * interrupt armed; disable and clear it before the absent-card early
+     * return, otherwise hot insertion can jump into the default handler. */
+    *reg(0xe000e18cu) = 1u << 14; /* NVIC ICER3, USDHC1 IRQ 110 */
+    *reg(0xe000e28cu) = 1u << 14; /* NVIC ICPR3 */
+    *reg(CCM + 0x7cu) |= 3u << 2; /* USDHC1 gate for register access */
+    *reg(USDHC + 0x38u) = 0u;     /* IRQ_SIGNAL_ENABLE */
+    *reg(USDHC + 0x30u) = 0xffffffffu; /* clear pending card events */
     *reg(CCM + 0x70u) |= 3u << 26; /* GPIO3 gate */
     *reg(0x401f81dcu) = 5u; /* SD_B1_02 card detect, active low */
     *reg(0x401f83ccu) = 0x70b0u;
     *reg(GPIO3 + 0x04u) &= ~(1u << 2);
-    if ((*reg(GPIO3 + 0x08u) & (1u << 2)) != 0u) return -1;
+    /* Card detect is polled. The stock image may leave its GPIO3 edge
+     * interrupt armed even when USDHC1 IRQ is disabled. */
+    *reg(GPIO3 + 0x14u) &= ~(1u << 2); /* GPIO3 IMR */
+    *reg(GPIO3 + 0x18u) = 1u << 2;    /* GPIO3 ISR, write-one-clear */
+    *reg(0xe000e288u) = 1u << 20;   /* NVIC ICPR2, GPIO3 IRQ 84 */
+    hal_sd_dbg[2] = *reg(GPIO3 + 0x08u); /* physical card-detect level */
+    hal_sd_dbg[3] = *reg(GPIO3 + 0x04u); /* direction */
+    if ((hal_sd_dbg[2] & (1u << 2)) != 0u) return sd_init_fail();
+    hal_sd_init_sub = 2u;
     uint32_t pll = *reg(ANALOG + 0x30u);
     uint32_t pfd = *reg(ANALOG + 0x100u);
+    hal_sd_dbg[0] = pll;
+    hal_sd_dbg[1] = pfd;
     if ((pll & 0x80002001u) != 0x80002001u ||
-        (pfd & 0x00ff0000u) != ((33u << 16) | 0x00400000u)) return -1;
+        (pfd & 0x00ff0000u) != ((33u << 16) | 0x00400000u)) return sd_init_fail();
+    hal_sd_init_sub = 3u;
     *reg(CCM + 0x7cu) &= ~(3u << 2); /* close USDHC1 gate */
     *reg(CCM + 0x1cu) &= ~(1u << 16); /* PFD2 source */
     *reg(CCM + 0x24u) = (*reg(CCM + 0x24u) & ~0x3800u) | (3u << 11);
@@ -158,8 +195,9 @@ int hal_sd_init(void)
         *reg(0x401f81bcu + 4u * pin) = 0u;
         *reg(0x401f83acu + 4u * pin) = pin == 1u ? 0x0110f1u : 0x01f0f1u;
     }
+    hal_sd_init_sub = 4u;
     *reg(USDHC + 0x2cu) |= 0x07000000u; /* reset all/command/data */
-    if (wait_bits(USDHC + 0x2cu, 0x07000000u, 0, 100000u) != 0) return -1;
+    if (wait_bits(USDHC + 0x2cu, 0x07000000u, 0, 100000u) != 0) return sd_init_fail();
     *reg(USDHC + 0x28u) = (*reg(USDHC + 0x28u) & ~0x33eu) | 0x20u;
     *reg(USDHC + 0x48u) &= ~1u;
     *reg(USDHC + 0x38u) = 0u;
@@ -167,41 +205,53 @@ int hal_sd_init(void)
     *reg(USDHC + 0x30u) = 0xffffffffu;
     *reg(USDHC + 0x2cu) = (*reg(USDHC + 0x2cu) & ~0xffff0u) |
                             (16u << 8) | (15u << 4) | (14u << 16);
-    if (wait_bits(USDHC + 0x24u, PRS_SDSTB, 1, 100000u) != 0) return -1;
+    hal_sd_init_sub = 5u;
+    if (wait_bits(USDHC + 0x24u, PRS_SDSTB, 1, 100000u) != 0) return sd_init_fail();
+    hal_sd_init_sub = 6u;
     *reg(USDHC + 0x2cu) |= 1u << 27; /* initialization clocks */
-    if (wait_bits(USDHC + 0x2cu, 1u << 27, 0, 100000u) != 0) return -1;
+    if (wait_bits(USDHC + 0x2cu, 1u << 27, 0, 100000u) != 0) return sd_init_fail();
+    hal_sd_init_sub = 7u;
     hal_sd_init_cmd0 = command(0u, 0u, 0u, 0u);
-    if (hal_sd_init_cmd0 == 0xffffffffu) return -1;
+    if (hal_sd_init_cmd0 == 0xffffffffu) return sd_init_fail();
+    hal_sd_init_sub = 8u;
     hal_sd_init_r7 = command(8u, 0x1aau, 1u, 0u);
-    if ((hal_sd_init_r7 & 0xfffu) != 0x1aau) return -1;
+    if ((hal_sd_init_r7 & 0xfffu) != 0x1aau) return sd_init_fail();
+    hal_sd_init_sub = 9u;
     uint32_t ocr = 0u;
     for (unsigned i = 0u; i < 1000u; i++) {
         hal_sd_init_cmd55 = command(55u, 0u, 1u, 0u);
-        if (hal_sd_init_cmd55 == 0xffffffffu) return -1;
+        if (hal_sd_init_cmd55 == 0xffffffffu) return sd_init_fail();
         ocr = command(41u, 0x40ff8000u, 3u, 0u);
-        if (ocr == 0xffffffffu) return -1;
+        if (ocr == 0xffffffffu) return sd_init_fail();
         if (ocr & 0x80000000u) break;
-        if (i == 999u) return -1;
+        if (i == 999u) return sd_init_fail();
     }
+    hal_sd_init_sub = 10u;
     hal_sd_init_ocr = ocr;
-    if (command(2u, 0u, 2u, 0u) == 0xffffffffu) return -1;
+    if (command(2u, 0u, 2u, 0u) == 0xffffffffu) return sd_init_fail();
+    hal_sd_init_sub = 11u;
     uint32_t rca = command(3u, 0u, 1u, 0u);
-    if (rca == 0xffffffffu || !(rca >> 16)) return -1;
+    if (rca == 0xffffffffu || !(rca >> 16)) return sd_init_fail();
     card_rca = rca >> 16;
     hal_sd_init_rca = card_rca;
-    if (command(9u, card_rca << 16, 2u, 0u) == 0xffffffffu) return -1;
+    hal_sd_init_sub = 12u;
+    if (command(9u, card_rca << 16, 2u, 0u) == 0xffffffffu) return sd_init_fail();
     uint32_t csd[4];
     csd[0] = *reg(USDHC + 0x10u) << 8;
     csd[1] = (*reg(USDHC + 0x14u) << 8) | (*reg(USDHC + 0x10u) >> 24);
     csd[2] = (*reg(USDHC + 0x18u) << 8) | (*reg(USDHC + 0x14u) >> 24);
     csd[3] = (*reg(USDHC + 0x1cu) << 8) | (*reg(USDHC + 0x18u) >> 24);
+    hal_sd_init_sub = 13u;
     sector_count = csd_sectors(csd);
-    if (!sector_count) return -1;
+    if (!sector_count) return sd_init_fail();
+    hal_sd_init_sub = 14u;
     if (command(7u, card_rca << 16, 4u, 0u) == 0xffffffffu ||
-        wait_bits(USDHC + 0x24u, PRS_CDIHB, 0, 100000u) != 0) return -1;
+        wait_bits(USDHC + 0x24u, PRS_CDIHB, 0, 100000u) != 0) return sd_init_fail();
     high_capacity = (ocr >> 30) & 1u;
-    if (!high_capacity && command(16u, 512u, 1u, 0u) == 0xffffffffu) return -1;
+    if (!high_capacity && command(16u, 512u, 1u, 0u) == 0xffffffffu) return sd_init_fail();
     card_ready = 1u;
+    hal_sd_init_sub = 15u;
+    hal_sd_init_rc = 0u;
     sd_clock_hz = 140625u;
     return 0;
 }

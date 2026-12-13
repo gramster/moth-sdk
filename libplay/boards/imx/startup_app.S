@@ -5,7 +5,7 @@
 .cpu cortex-m7
 .thumb
 
-.section .isr_vector,"a",%progbits
+.section .isr_vector,"ax",%progbits
 .balign 1024
 .global board_vectors
 board_vectors:
@@ -21,8 +21,19 @@ board_vectors:
     .rept 176
     .word Default_Handler
     .endr
+#ifdef LIBPLAY_BOARD_RT
+    /* Match the stock Play RT reset entry at application offset 0x32c.
+     * All 176 IRQ vectors remain present; this gap is unused by our reset. */
+    .space 0x2c, 0
+#endif
 
+#if defined(LIBPLAY_BOARD_RT)
+/* Keep the handler in the vector output section so the linker cannot round
+ * its 0x32c entry up to a 16-byte .text input alignment. */
+.section .isr_vector,"ax",%progbits
+#else
 .section .text.Reset_Handler,"ax",%progbits
+#endif
 .global Reset_Handler
 .type Reset_Handler,%function
 .thumb_func
@@ -76,6 +87,13 @@ Reset_Handler:
     ldr r1, =__ramfunc_hi_start
     ldr r2, =__ramfunc_hi_end
     bl copy_words
+    /* Apps without the optional OCRAM section resolve both bounds to
+     * zero, so copy_words returns before accessing memory. */
+    .weak __wt_data_load, __wt_data_start, __wt_data_end
+    ldr r0, =__wt_data_load
+    ldr r1, =__wt_data_start
+    ldr r2, =__wt_data_end
+    bl copy_words
     dsb
     isb
 
@@ -88,6 +106,13 @@ Reset_Handler:
     ldr r0, =_ssdram_bss
     ldr r1, =_esdram_bss
     bl zero_words
+#if defined(LIBPLAY_IMX_ICACHE_ONLY)
+    bl hal_cache_imx_enable_icache_only
+#elif defined(LIBPLAY_IMX_SDRAM_CACHE)
+    /* SDRAM and DMA buffers are initialized; enable the opt-in cache policy
+     * before USB, SAI or LED DMA is started by hal_init and main. */
+    bl hal_cache_imx_enable
+#endif
 #ifdef LIBPLAY_BOOT_PAD_MARKER
     movs r0, #2
     bl hal_boot_pad_marker_imx

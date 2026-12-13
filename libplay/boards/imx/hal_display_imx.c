@@ -24,6 +24,104 @@ static int display_ready;
 static uint8_t snapshot_state;
 static uint8_t snapshot_rotate;
 
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+/* Both Play RT and Play+ have a separate LCD command controller behind
+ * LPSPI3. Stock RT v1.6.0 initializes it at 0x60025844 before FT81x and
+ * sends DISPLAY ON/RGB mode at 0x60025624/0x60025740 afterward. Stock
+ * Play+ v1.3.0 uses the same command sequence at 0x600ae614 and
+ * 0x600ae3f4/0x600ae510. GPIO1 pins are CS=18, DC=15, RESET=26. */
+#define PANEL_GPIO1 0x401b8000u
+#define PANEL_CS (1u << 18)
+#define PANEL_DC (1u << 15)
+#define PANEL_RESET (1u << 26)
+
+static volatile uint32_t *panel_reg(uint32_t address)
+{
+    return (volatile uint32_t *)(uintptr_t)address;
+}
+
+static void panel_delay_us(uint32_t us)
+{
+    uint32_t start = (uint32_t)hal_micros();
+    while ((uint32_t)((uint32_t)hal_micros() - start) < us) { }
+}
+
+static void panel_command(uint8_t command, const uint8_t *data, unsigned count)
+{
+    *panel_reg(PANEL_GPIO1 + 0x88u) = PANEL_CS | PANEL_DC;
+    panel_delay_us(5u);
+    (void)hal_eve_bus_imx_xfer(command);
+    *panel_reg(PANEL_GPIO1 + 0x84u) = PANEL_DC;
+    panel_delay_us(5u);
+    for (unsigned i = 0; i < count; i++)
+        (void)hal_eve_bus_imx_xfer(data[i]);
+    *panel_reg(PANEL_GPIO1 + 0x84u) = PANEL_CS;
+    panel_delay_us(5000u);
+}
+
+static void panel_init(void)
+{
+    static const struct {
+        uint8_t command, count, data[15];
+    } steps[] = {
+        {0x01u, 0u, {0}},
+        {0x28u, 0u, {0}},
+        {0xcfu, 3u, {0x00u,0x83u,0x30u}},
+        {0xedu, 4u, {0x64u,0x03u,0x12u,0x81u}},
+        {0xe8u, 3u, {0x85u,0x01u,0x79u}},
+        {0xcbu, 5u, {0x39u,0x2cu,0x00u,0x34u,0x02u}},
+        {0xf7u, 1u, {0x20u}},
+        {0xeau, 2u, {0x00u,0x00u}},
+        {0xc0u, 1u, {0x26u}},
+        {0xc1u, 1u, {0x11u}},
+        {0xc5u, 2u, {0x35u,0x3eu}},
+        {0xc7u, 1u, {0xbeu}},
+        {0x36u, 1u, {0x20u}},
+        {0xb1u, 2u, {0x00u,0x1bu}},
+        {0xf2u, 1u, {0x02u}},
+        {0x26u, 1u, {0x01u}},
+        {0xe0u,15u,{0x1fu,0x1au,0x18u,0x0au,0x0fu,0x06u,0x45u,0x87u,
+                    0x32u,0x0au,0x07u,0x02u,0x07u,0x05u,0x00u}},
+        {0xe1u,15u,{0x00u,0x25u,0x27u,0x05u,0x10u,0x09u,0x3au,0x78u,
+                    0x4du,0x05u,0x18u,0x0du,0x38u,0x3au,0x1fu}},
+        {0x2au, 4u, {0x00u,0x00u,0xefu,0x00u}},
+        {0x2bu, 4u, {0x00u,0x00u,0x3fu,0x01u}},
+        {0x21u, 0u, {0}},
+        {0xb7u, 1u, {0x07u}},
+        {0xb6u, 4u, {0x0au,0x82u,0x27u,0x00u}},
+        {0x11u, 0u, {0}},
+    };
+    *panel_reg(PANEL_GPIO1 + 0x84u) = PANEL_CS | PANEL_DC | PANEL_RESET;
+    *panel_reg(PANEL_GPIO1 + 0x04u) |= PANEL_CS | PANEL_DC | PANEL_RESET;
+    *panel_reg(0x401f80f8u) = 5u; /* AD_B0_15 GPIO1_IO15 data/command */
+    *panel_reg(0x401f8104u) = 5u; /* AD_B1_02 GPIO1_IO18 CS */
+    *panel_reg(0x401f8124u) = 5u; /* AD_B1_10 GPIO1_IO26 reset */
+    *panel_reg(0x401f82e8u) = 0x1099u;
+    *panel_reg(0x401f82f4u) = 0x1099u;
+    *panel_reg(0x401f8314u) = 0x1099u;
+    *panel_reg(PANEL_GPIO1 + 0x88u) = PANEL_RESET;
+    panel_delay_us(50000u);
+    *panel_reg(PANEL_GPIO1 + 0x84u) = PANEL_RESET;
+    panel_delay_us(200000u);
+    for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; i++)
+        panel_command(steps[i].command, steps[i].data, steps[i].count);
+}
+
+static void panel_display_on(void)
+{
+    /* Stock v1.3.0 calls 0x600ae3f4 and then 0x600ae510 after FT81x
+     * setup. DISPLAY ON alone leaves the LCD white: these commands select
+     * the RGB interface used by the EVE pixel stream. */
+    static const uint8_t rgb_mode[] = {0x40u};
+    static const uint8_t interface[] = {0x00u, 0x00u, 0x06u};
+    static const uint8_t orientation[] = {0x48u};
+    panel_command(0x29u, 0, 0u);
+    panel_command(0xb0u, rgb_mode, sizeof rgb_mode);
+    panel_command(0xf6u, interface, sizeof interface);
+    panel_command(0x36u, orientation, sizeof orientation);
+}
+#endif
+
 _Static_assert(HAL_DISPLAY_SNAP_ADDR >= 0x000a4000u,
                "snapshot must not overlap board fonts");
 _Static_assert(HAL_DISPLAY_SNAP_ADDR + HAL_DISPLAY_SNAP_BYTES <= 0x00100000u,
@@ -79,6 +177,9 @@ uint32_t hal_eve_read_reg(uint32_t address)
 static int bringup(void)
 {
     if (hal_eve_bus_imx_init() != 0u) return -1;
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+    panel_init();
+#endif
     hal_eve_bus_imx_power_cycle();
     hal_eve_bus_imx_host_command(0u);
     uint32_t id = 0u;
@@ -123,6 +224,10 @@ static int bringup(void)
     hal_debug_video[1] = hal_eve_read_reg(0x30205cu);
     hal_debug_video[2] = hal_eve_read_reg(0x302064u);
     hal_debug_video[3] = hal_eve_read_reg(0x302058u);
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+    if (hal_eve_bus_imx_status() == 0u) panel_display_on();
+#endif
+    if (hal_eve_bus_imx_status() == 0u) hal_eve_bus_imx_fast_mode();
     return hal_eve_bus_imx_status() == 0u ? 0 : -1;
 }
 

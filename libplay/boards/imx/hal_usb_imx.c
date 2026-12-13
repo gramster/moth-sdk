@@ -5,6 +5,7 @@
 #include "play_hal.h"
 #include "hal_usb_midi.h"
 #include "hal_timer.h"
+#include "hal_cache_imx.h"
 #include <string.h>
 
 #if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
@@ -66,6 +67,11 @@ static void irq_unlock(uint32_t state)
 
 static void cache_range(void *data, uint32_t bytes, int invalidate)
 {
+    uintptr_t addr = (uintptr_t)data;
+    if (hal_cache_imx_dma_window_active &&
+        addr >= 0x20200000u && addr < 0x20208000u &&
+        bytes <= 0x20208000u - addr)
+        return;
     if (!(*reg(0xe000ed00u, 0x14u) & (1u << 16))) return;
     uintptr_t start = (uintptr_t)data & ~(uintptr_t)31u;
     uintptr_t end = ((uintptr_t)data + bytes + 31u) & ~(uintptr_t)31u;
@@ -120,16 +126,33 @@ static void schedule(unsigned ep, unsigned dir, unsigned slot,
     *reg(USB, EPPRIME) = 1u << (ep + dir * 16u);
 }
 
-static void reset_schedule(void)
+static void reset_schedule(int bus_reset)
 {
-    memset(qh, 0, sizeof qh);
+#ifdef LIBPLAY_USB_PROBE_DELAY
+    /* Simulate a long audio preemption before touching EP0's setup buffer. */
+    if (bus_reset) {
+        uint32_t start = hal_micros();
+        while ((uint32_t)(hal_micros() - start) < 3000u) { }
+    }
+#endif
+    if (bus_reset) {
+        /* EP0 OUT remains live. The host may already have written SETUP
+         * at bytes 40..47 while foreground polling was preempted. Keep
+         * that DMA-owned cache line intact until handle_setup reads it. */
+        memset(qh[0], 0, 32u);
+        memset(qh + 1, 0, sizeof qh - sizeof qh[0]);
+    } else {
+        memset(qh, 0, sizeof qh);
+    }
     memset(dtd, 0, sizeof dtd);
     for (unsigned i = 0; i < 16u; i++) {
         qh[i][0] = 64u << 16;
         if (i < 2u) qh[i][0] |= 1u << 15; /* setup interrupt */
         qh[i][2] = 1u;
     }
-    cache_range(qh, sizeof qh, 0);
+    cache_range(qh[0], 32u, 0);
+    cache_range(qh + 1, sizeof qh - sizeof qh[0], 0);
+    if (!bus_reset) cache_range(qh[0] + 8, 32u, 0);
     *reg(USB, ENDPTLISTADDR) = (uint32_t)(uintptr_t)qh;
     *reg(USB, ENDPTCTRL0) = (1u << 23) | (1u << 7);
     *reg(USB, ENDPTCTRL1) = (1u << 23) | (2u << 18) |
@@ -172,7 +195,7 @@ void hal_usb_init(void)
     *reg(USB, USBCMD) = 2u;
     for (uint32_t i = 0u; i < 100000u && (*reg(USB, USBCMD) & 2u); i++) { }
     *reg(USB, USBMODE) = 2u;
-    reset_schedule();
+    reset_schedule(0);
     *reg(USB, USBSTS) = 0xffffffffu;
     *reg(USB, EPCOMPLETE) = 0xffffffffu;
     *reg(USB, USBINTR) = 0u; /* serviced by hal_usb_poll */
@@ -277,7 +300,7 @@ void hal_usb_poll(void)
 {
     uint32_t status = *reg(USB, USBSTS);
     if (status) *reg(USB, USBSTS) = status;
-    if (status & (1u << 6)) reset_schedule();
+    if (status & (1u << 6)) reset_schedule(1);
     if (*reg(USB, EPSETUPSR) & EP0_OUT) handle_setup();
     uint32_t done = *reg(USB, EPCOMPLETE);
     if (done) {

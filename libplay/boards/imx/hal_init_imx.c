@@ -6,6 +6,7 @@
 #include "hal_i2c.h"
 #include "hal_time_imx.h"
 #include "hal_boot_pad_marker_imx.h"
+#include "hal_power_imx.h"
 
 #if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
 #error "Select Play RT or Play+ for the i.MX runtime"
@@ -16,6 +17,7 @@ void hal_init(void)
     hal_debug_stage = 0x10u;
     hal_debug_sub = 0u;
     hal_boot_pad_marker_imx(4u);
+    hal_power_init_imx();
     hal_time_imx_init();
     hal_boot_pad_marker_imx(5u);
 #if defined(LIBPLAY_BOOT_TIME_RATIO_PROBE)

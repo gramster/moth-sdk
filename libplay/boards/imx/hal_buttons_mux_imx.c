@@ -36,7 +36,7 @@ static uint8_t pending_valid, scan_ready, settle_lock;
 static uint32_t last_tick_ms, adc_timeouts;
 static uint32_t select_mismatches[4];
 static uint8_t adc_wait_ticks;
-#if defined(LIBPLAY_BOARD_PLUS)
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
 static uint32_t direct_last_ms;
 static uint8_t direct_level;
 static volatile uint32_t direct_events;
@@ -112,8 +112,8 @@ void hal_buttons_mux_init(void)
     *reg(0x401f8000u, 0x19cu) = 5u; /* GPIO_B1_08 / GPIO2_IO24 */
     *reg(0x401f8000u, 0x1a0u) = 5u; /* GPIO_B1_09 / GPIO2_IO25 */
     *reg(0x401f8000u, 0x0f4u) = 5u; /* GPIO_AD_B0_14 / GPIO1_IO14 */
-#if defined(LIBPLAY_BOARD_PLUS)
-    /* Stock Play+ has one more input outside the shared mux. Keep its pad
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
+    /* Stock Play RT and Play+ have one input outside the shared mux. Keep its pad
      * control inherited from the loader, as the stock image does. */
     *reg(0x401f8000u, 0x10cu) = 5u; /* GPIO_AD_B1_04 / GPIO1_IO20 */
     *reg(GPIO1, 4u) &= ~(1u << 20);
@@ -179,7 +179,7 @@ int hal_buttons_mux_poll(void)
         adc_wait_ticks = 0u;
     }
     int events = sample_button(pending_code);
-#if defined(LIBPLAY_BOARD_PLUS)
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
     /* Stock polls this distinct, active-high input every ~50 ms. Report
      * edges only; the application decides whether a held key repeats. */
     if ((uint32_t)(now - direct_last_ms) >= 50u) {
@@ -205,7 +205,7 @@ int hal_buttons_mux_poll(void)
 
 const char *hal_buttons_mux_name(int channel)
 {
-#if defined(LIBPLAY_BOARD_PLUS)
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
     if (channel == 12) return "direct12";
 #endif
     return (unsigned)channel < BUTTON_COUNT ? button_names[channel] : "?";
@@ -217,7 +217,7 @@ uint32_t hal_buttons_mux_select_mismatches(unsigned bit)
 }
 uint32_t hal_buttons_mux_direct_events(void)
 {
-#if defined(LIBPLAY_BOARD_PLUS)
+#if defined(LIBPLAY_BOARD_RT) || defined(LIBPLAY_BOARD_PLUS)
     return direct_events;
 #else
     return 0u;

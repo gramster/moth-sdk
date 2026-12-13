@@ -7,6 +7,7 @@
  *   hal_audio_start()   I2S + DMA, calls your callback once per audio block
  *   hal_display_*()     EVE display, text pages and RAM_G uploads
  *   hal_sd_*()          SD card blocks (fat32.h for files)
+ *   hal_power_*()       board power button and shutdown latch
  *
  * Peripheral-specific APIs have their own headers (hal_keypad.h,
  * hal_leds.h, hal_knobs15.h, hal_encoder.h, hal_timer.h, hal_ui.h,
@@ -125,9 +126,19 @@ typedef enum {
     HAL_EV_PAD = 4,         /* id = row * 20 + col, value = 1 press / 0 release */
 } hal_ev_type;
 
-/* Play+ has one active-high button input outside the twelve-channel mux.
- * Its physical label and application role are not yet established. */
+/* Play+ power button: active-high GPIO1_IO20, outside the button mux.
+ * Keep the original direct-input name for source compatibility. */
 #define HAL_BUTTON_DIRECT12_ID 20u
+#define HAL_BUTTON_POWER_ID HAL_BUTTON_DIRECT12_ID
+
+/* Power control is a platform service, separate from application shutdown
+ * policy. hal_power_button_id() returns a HAL_EV_BUTTON ID, or -1 when the
+ * board has no mapped power button. hal_power_off() must be called after the
+ * button is released and any filesystem writes have been flushed. It returns
+ * -1 on boards without a software power latch, -2 if the button is still
+ * pressed, otherwise requests power removal (and may return in emulation). */
+int hal_power_button_id(void);
+int hal_power_off(void);
 
 typedef struct {
     uint16_t tick;          /* ms since boot                                  */

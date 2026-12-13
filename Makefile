@@ -155,8 +155,12 @@ $(eval $(call HOST_TEST,led-test,tests/leds/test_leds.c libplay/src/hal_leds.c l
 build/keypad-partial-test: tests/keypad/test_imx_partial.c libplay/boards/imx/hal_keypad_imx.c libplay/include/hal_keypad.h
 	@mkdir -p $(dir $@)
 	$(HOST) -DLIBPLAY_BOARD_PLUS tests/keypad/test_imx_partial.c libplay/boards/imx/hal_keypad_imx.c -o $@
-keypad-partial-test: build/keypad-partial-test
+build/imx-i2c-test: tests/keypad/test_imx_i2c.c libplay/boards/imx/hal_i2c_imx.c
+	mkdir -p build
+	$(HOST) -DLIBPLAY_BOARD_RT $< -o $@
+keypad-partial-test: build/keypad-partial-test build/imx-i2c-test
 	./build/keypad-partial-test
+	./build/imx-i2c-test
 .PHONY: keypad-partial-test
 build/led-test-rt: tests/leds/test_leds.c libplay/src/hal_leds.c libplay/include/hal_leds.h
 	@mkdir -p $(dir $@)
@@ -307,9 +311,11 @@ PLAYEMU_QEMU ?= ../playemu/.qemu-src/build/qemu-system-arm
 
 IMX_USB_SRC := libplay/boards/imx/startup.S \
                libplay/boards/imx/usb_probe.c \
+               libplay/boards/imx/hal_cache_imx.c \
                libplay/boards/imx/hal_usb_imx.c \
                libplay/boards/imx/hal_time_imx.c \
                libplay/src/midi.c
+build/usb-probes/probe-rt.elf build/usb-probes/probe-plus.elf: IMX_FLAGS += -DLIBPLAY_USB_PROBE_DELAY
 build/usb-probes/probe-rt.elf: $(IMX_USB_SRC) libplay/boards/imx/probe.ld
 	@mkdir -p $(dir $@)
 	$(IMX_CC) $(IMX_FLAGS) $(LP_IMX_RT_CFLAGS) -nostdlib \
@@ -337,6 +343,9 @@ IMX_KEYPAD_SRC := libplay/boards/imx/startup.S \
                   libplay/boards/imx/keypad_probe.c \
                   libplay/boards/imx/hal_i2c_imx.c \
                   libplay/boards/imx/hal_keypad_imx.c \
+                  libplay/boards/imx/hal_keypad_irq_imx.c \
+                  libplay/boards/imx/hal_exception_imx.c \
+                  libplay/boards/imx/hal_deadline_imx.c \
                   libplay/boards/imx/hal_keypad_reset_imx.c \
                   libplay/boards/imx/hal_encoder_imx.c \
                   libplay/src/hal_board.c libplay/src/hal_keypad_map.c
@@ -572,6 +581,8 @@ codec-probes-emulator-test: codec-probes
 # Public audio callback from codec setup through SAI DMA.
 IMX_AUDIO_SRC := libplay/boards/imx/startup.S \
                  libplay/boards/imx/audio_probe.c \
+                 libplay/boards/imx/hal_cache_imx.c \
+                 libplay/boards/imx/hal_deadline_imx.c \
                  libplay/boards/imx/hal_audio_imx.c \
                  libplay/boards/imx/hal_sai_imx.c \
                  libplay/boards/imx/hal_i2c_imx.c \
@@ -604,6 +615,7 @@ audio-probes-emulator-test: audio-probes
 # SAI DMA ring and IRQ handling without the high-level audio adapter.
 IMX_SAI_SRC := libplay/boards/imx/startup.S \
                libplay/boards/imx/sai_probe.c \
+               libplay/boards/imx/hal_cache_imx.c \
                libplay/boards/imx/hal_sai_imx.c \
                libplay/boards/imx/hal_exception_imx.c \
                libplay/src/hal_board.c

@@ -4,6 +4,7 @@
 #include "play_hal.h"
 #include "hal_led_frame_imx.h"
 #include "hal_led_imx.h"
+#include "hal_cache_imx.h"
 
 #if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
 #error "Select Play RT or Play+ for the i.MX LED sender"
@@ -24,6 +25,7 @@ static uint8_t solid[HAL_LED_IMX_ENTRIES * 3u];
 static uint8_t ready;
 static uint8_t active;
 static uint32_t status = 1u;
+static uint32_t frames_started, frames_completed, busy_polls;
 
 static volatile uint32_t *reg32(uint32_t address)
 {
@@ -51,6 +53,11 @@ static int pll2_pfd2_ready(void)
 
 static void clean_dcache(void)
 {
+    uintptr_t addr = (uintptr_t)wire;
+    if (hal_cache_imx_dma_window_active &&
+        addr >= 0x20200000u && addr < 0x20208000u &&
+        HAL_LED_IMX_FRAME_BYTES <= 0x20208000u - addr)
+        return;
     if ((*reg32(0xe000ed14u) & (1u << 16)) == 0u) return;
     for (uint32_t offset = 0u; offset < HAL_LED_IMX_FRAME_BYTES;
          offset += 32u) {
@@ -62,6 +69,16 @@ static void clean_dcache(void)
 uint32_t hal_led_imx_status(void)
 {
     return status;
+}
+
+void hal_led_imx_snapshot(hal_led_imx_snapshot_t *out)
+{
+    if (!out) return;
+    out->status = status;
+    out->active = active;
+    out->frames_started = frames_started;
+    out->frames_completed = frames_completed;
+    out->busy_polls = busy_polls;
 }
 
 #if defined(LIBPLAY_BOOT_PAD_MARKER)
@@ -125,10 +142,17 @@ int hal_ws2812_busy(void)
         status = 2u;
     }
     if (status == 0u &&
-        (*reg16(LED_TCD + 0x1cu) & 0x80u) == 0u) return 1;
+        (*reg16(LED_TCD + 0x1cu) & 0x80u) == 0u) {
+        busy_polls++;
+        return 1;
+    }
     if (status == 0u &&
         ((*reg32(LPSPI4_BASE + 0x5cu) & 0x1fu) != 0u ||
-         (*reg32(LPSPI4_BASE + 0x14u) & 0x1000000u) != 0u)) return 1;
+         (*reg32(LPSPI4_BASE + 0x14u) & 0x1000000u) != 0u)) {
+        busy_polls++;
+        return 1;
+    }
+    if (status == 0u) frames_completed++;
     *reg32(LPSPI4_BASE + 0x1cu) = 0u;
     *reg8(DMA_BASE + 0x1au) = LED_DMA_CHANNEL;
     *reg32(DMAMUX_BASE + 4u * LED_DMA_CHANNEL) = 0u;
@@ -179,6 +203,7 @@ void hal_ws2812_frame(const uint8_t *rgb, int n)
     *reg32(DMAMUX_BASE + 4u * LED_DMA_CHANNEL) = 0x80000050u;
     *reg32(LPSPI4_BASE + 0x1cu) = 1u; /* TX DMA enable */
     active = 1u;
+    frames_started++;
     *reg8(DMA_BASE + 0x1bu) = LED_DMA_CHANNEL; /* SERQ */
 }
 

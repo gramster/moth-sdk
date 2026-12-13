@@ -15,6 +15,10 @@ typedef struct {
     uint32_t major_irqs;
     uint32_t errors;
     uint32_t last_error;
+    /* Lifetime diagnostics survive a watchdog audio restart. */
+    uint32_t total_errors;
+    uint32_t total_late_refills;
+    uint32_t last_error_total;
 } hal_sai_imx_status_t;
 
 int hal_sai_imx_init(void);

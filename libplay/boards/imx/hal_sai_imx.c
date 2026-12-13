@@ -5,6 +5,7 @@
  * two 512-byte halves and interrupts after each half. */
 #include "hal_sai_imx.h"
 #include "hal_exception_imx.h"
+#include "hal_cache_imx.h"
 #include "play_hal.h"
 
 #if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
@@ -55,6 +56,14 @@ static volatile uint8_t *r8(uint32_t address)
 void hal_sai_imx_cache_clean(const void *address, uint32_t bytes)
 {
     if (!bytes) return;
+    /* The Moth M7 cache policy puts every audio DMA buffer and TCD in this
+     * non-cacheable OCRAM window. Cache maintenance on it only lengthens the
+     * deadline-critical SAI interrupt. Keep the fallback for other apps. */
+    uintptr_t addr = (uintptr_t)address;
+    if (hal_cache_imx_dma_window_active &&
+        addr >= 0x20200000u && addr < 0x20208000u &&
+        bytes <= 0x20208000u - addr)
+        return;
     if ((*r32(0xe000ed14u) & (1u << 16)) != 0u) {
         uintptr_t start = (uintptr_t)address & ~(uintptr_t)31u;
         uintptr_t end = ((uintptr_t)address + bytes + 31u) & ~(uintptr_t)31u;
@@ -196,6 +205,8 @@ static void stream_error(uint32_t code)
 {
     status.errors++;
     status.last_error = code;
+    status.total_errors++;
+    status.last_error_total = code;
     hal_sai_imx_stop();
     if (error_callback) error_callback(code, refill_context);
 }
@@ -229,6 +240,11 @@ void hal_sai_imx_dma_irq(void)
     else status.half_irqs++;
     refill_callback(half, half_frames, refill_context);
     hal_sai_imx_cache_clean(half, 4u * half_frames);
+    /* Channel 0 was acknowledged on entry. Either boundary reasserts
+     * INT, even when the reader has wrapped back into the original half.
+     * Leave it pending for the next refill. Count once per late render. */
+    if (*r32(DMA_BASE + 0x24u) & 1u)
+        status.total_late_refills++;
 }
 
 void hal_sai_imx_dma_error_irq(void)
@@ -246,4 +262,7 @@ void hal_sai_imx_snapshot(hal_sai_imx_status_t *out)
     out->major_irqs = status.major_irqs;
     out->errors = status.errors;
     out->last_error = status.last_error;
+    out->total_errors = status.total_errors;
+    out->total_late_refills = status.total_late_refills;
+    out->last_error_total = status.last_error_total;
 }

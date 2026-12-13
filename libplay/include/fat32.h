@@ -29,7 +29,7 @@ typedef struct {
 } fat32_dev_t;
 
 typedef struct {
-    uint8_t  name[13];       /* 8.3, NUL terminated */
+    uint8_t  name[256];      /* NUL terminated; exFAT may use long UTF-8 names */
     uint8_t  attr;
     uint32_t size;
     uint32_t first_cluster;
@@ -62,8 +62,10 @@ typedef struct {
     uint32_t fat_buf_lba;
     uint8_t  fat_buf_valid;
     uint8_t  fat_buf_dirty;
+    uint8_t  exfat;         /* mounted through the optional FatFs backend */
 } fat32_t;
 
+/* Returns -2 for a readable exFAT volume, -1 for other failures. */
 int fat32_mount(fat32_t *fs, const fat32_dev_t *dev);
 int fat32_list(fat32_t *fs, const char *path, fat32_list_cb cb, void *ctx);
 int fat32_read_file(fat32_t *fs, const char *path, void *buf, uint32_t cap,
@@ -95,6 +97,7 @@ typedef struct {
     uint32_t data_lba;
     uint32_t alloc_blocks;
     uint8_t  contig;
+    uint8_t  exfat_slot;    /* 1-based slot in the optional FatFs backend */
 } fat32_file_t;
 
 int fat32_open_read(fat32_t *fs, const char *path, fat32_file_t *f);

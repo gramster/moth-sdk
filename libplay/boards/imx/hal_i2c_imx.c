@@ -4,6 +4,7 @@
  * values are matched to the stock Play RT and Play+ initialization traces. */
 #include "hal_i2c.h"
 #include "hal_debug.h"
+#include "hal_timer.h"
 #include <stdint.h>
 
 #if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
@@ -30,14 +31,20 @@
 #define I2C_LIMIT 100000u
 
 volatile uint32_t hal_debug_i2c[4];
-static uint32_t timeout_us = 500u;
+/* The physical keypads can finish a read or STOP after the old 500 us
+ * deadline. Keep the wait bounded, but allow the measured completion time. */
+static uint32_t timeout_us = 1000u;
 static int ready;
 static uint8_t master_initialized[2];
 
+#ifndef LIBPLAY_I2C_TEST_REG
 static volatile uint32_t *reg(uint32_t base, uint32_t offset)
 {
     return (volatile uint32_t *)(uintptr_t)(base + offset);
 }
+#else
+#define reg LIBPLAY_I2C_TEST_REG
+#endif
 
 static uint32_t bus_base(uint8_t bus)
 {
@@ -96,14 +103,21 @@ uint32_t hal_i2c_get_timeout_us(void)
 
 static int wait_status(uint32_t base, uint32_t wanted)
 {
-    /* Fixed upper bound also works before DWT is initialized. The timeout_us
-     * setting tightens this bound for the keypad's 1 ms aggregate budget. */
-    uint32_t limit = timeout_us * 200u;
-    if (limit > I2C_LIMIT) limit = I2C_LIMIT;
-    for (uint32_t i = 0; i < limit; ++i) {
+    /* A peripheral read can take far longer than a core instruction when a
+     * bus is stalled. Count elapsed core cycles, not register reads. Retain
+     * the iteration cap as a fallback if the cycle clock is unavailable. */
+    hal_deadline_t deadline;
+    hal_deadline_start(&deadline, timeout_us);
+    for (uint32_t i = 0; i < I2C_LIMIT; ++i) {
         uint32_t status = *reg(base, MSR);
         if (status & MSR_ERR) return -1;
         if (status & wanted) return 0;
+        if (hal_deadline_expired(&deadline)) {
+            /* An audio IRQ between MSR and the timer can consume the
+             * entire timeout while the peripheral finishes normally. */
+            status = *reg(base, MSR);
+            return (status & MSR_ERR) == 0 && (status & wanted) ? 0 : -1;
+        }
     }
     return -1;
 }
@@ -113,11 +127,15 @@ static int wait_tx_room(uint32_t base)
     /* Stock's LPI2C_MasterWaitForTxReady checks MFSR.TXCOUNT against the
      * four-entry FIFO capacity. MSR.TDF with TXWATER=0 only reports an
      * entirely empty FIFO and can stall the command stream between bytes. */
-    uint32_t limit = timeout_us * 200u;
-    if (limit > I2C_LIMIT) limit = I2C_LIMIT;
-    for (uint32_t i = 0; i < limit; ++i) {
+    hal_deadline_t deadline;
+    hal_deadline_start(&deadline, timeout_us);
+    for (uint32_t i = 0; i < I2C_LIMIT; ++i) {
         if (*reg(base, MSR) & MSR_ERR) return -1;
         if ((*reg(base, MFSR) & MFSR_TXCOUNT) < 4u) return 0;
+        if (hal_deadline_expired(&deadline)) {
+            if (*reg(base, MSR) & MSR_ERR) return -1;
+            return (*reg(base, MFSR) & MFSR_TXCOUNT) < 4u ? 0 : -1;
+        }
     }
     return -1;
 }

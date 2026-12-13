@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 /* libplay: hal_input -- panel event queue.
- * Rules: one producer context at a time (the 1 kHz SysTick tick and the
- *        drivers it calls), one consumer (the app main loop)
+ * Rules: the 1 kHz SysTick button scan and main-loop keypad scan both
+ *        produce events, so publishing an event must be atomic between them.
+ *        The app main loop is the sole consumer.
  * Public API: hal_input_init(), hal_input_tick(), hal_input_poll(),
  *             hal_input_push() (play_hal.h)
  *
@@ -29,13 +30,21 @@ bool hal_input_poll(hal_event *ev)
 
 void hal_input_push(uint8_t type, uint8_t id, int16_t value)
 {
+#if defined(__arm__) || defined(__thumb__)
+    uint32_t primask;
+    __asm volatile("mrs %0, primask\n cpsid i" : "=r"(primask) :: "memory");
+#endif
     uint8_t next = (uint8_t)((q_head + 1) & Q_MASK);
-    if (next == q_tail) return;               /* drop on overflow, never block */
-    q[q_head].tick  = ev_tick;
-    q[q_head].type  = type;
-    q[q_head].id    = id;
-    q[q_head].value = value;
-    q_head = next;
+    if (next != q_tail) {
+        q[q_head].tick  = ev_tick;
+        q[q_head].type  = type;
+        q[q_head].id    = id;
+        q[q_head].value = value;
+        q_head = next;
+    }
+#if defined(__arm__) || defined(__thumb__)
+    __asm volatile("msr primask, %0" :: "r"(primask) : "memory");
+#endif
 }
 
 void hal_input_init(void)

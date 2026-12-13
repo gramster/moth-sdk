@@ -32,8 +32,13 @@ The SDK does not choose tracks, instruments, file names, or screen pages.
 when empty. `HAL_EV_PAD` uses `id = row * 20 + col` for the 8 by 20 pad grid;
 `HAL_EV_BUTTON` uses `id = 8 + mux_channel`. Both use `value = 1` for press
 and `0` for release. Play+ also reports its separate direct input as button
-ID `HAL_BUTTON_DIRECT12_ID` (20); its physical purpose is still unknown.
-The SDK reports controls without assigning application meanings to them.
+ID `HAL_BUTTON_POWER_ID` (20), also named `HAL_BUTTON_DIRECT12_ID` for
+compatibility. The SDK reports press/release edges; the application decides
+how long a press must be held before shutdown. `hal_power_button_id()` returns
+that ID on Play+ and `-1` where no power button is mapped. After the button
+is released and file writes have been flushed, `hal_power_off()` requests
+power removal through the Play+ power latch. It returns `-1` on unsupported
+boards and `-2` while the button is still pressed.
 
 Use `hal_encoder_poll()` for main encoder detents (`-1`, `0`, `+1`) and
 `hal_knobs15_take_delta(slot)` for the 15 knob positions. `hal_knobs15_get()`

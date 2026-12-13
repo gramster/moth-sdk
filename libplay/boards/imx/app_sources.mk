@@ -5,8 +5,18 @@
 LP_IMX_CPUFLAGS := -mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard
 LP_IMX_RT_CFLAGS := -DLIBPLAY_BOARD_RT
 LP_IMX_PLUS_CFLAGS := -DLIBPLAY_BOARD_PLUS
+# Applications opt in to the portable exFAT backend. This avoids symbol
+# collisions with applications that supply their own FatFs instance.
+LP_IMX_FATFS ?= 0
+ifeq ($(LP_IMX_FATFS),1)
+CFLAGS += -DLIBPLAY_FATFS=1
+endif
 LP_IMX_RT_APP_ORIGIN := 0x60020000
 LP_IMX_RT_FLASH_LENGTH := 0x1e0000
+# Physical RT boot currently preserves the first 1 KiB of the user-supplied
+# stock application and links Moth immediately after it.
+LP_IMX_RT_STOCK_BOOT_APP_ORIGIN := 0x60020400
+LP_IMX_RT_STOCK_BOOT_FLASH_LENGTH := 0x1dfc00
 LP_IMX_PLUS_APP_ORIGIN := 0x60030000
 LP_IMX_PLUS_FLASH_LENGTH := 0x1d0000
 
@@ -36,6 +46,7 @@ LP_IMX_COMMON_SRC := \
 
 LP_IMX_BOARD_SRC := \
     libplay/boards/imx/board_memory_imx.c \
+    libplay/boards/imx/hal_cache_imx.c \
     libplay/boards/imx/hal_clock_imx.c \
     libplay/boards/imx/hal_audio_imx.c \
     libplay/boards/imx/hal_buttons_mux_imx.c \
@@ -50,9 +61,11 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_irq_cost_imx.c \
     libplay/boards/imx/hal_irq_priority_imx.c \
     libplay/boards/imx/hal_keypad_imx.c \
+    libplay/boards/imx/hal_keypad_irq_imx.c \
     libplay/boards/imx/hal_keypad_reset_imx.c \
     libplay/boards/imx/hal_led_frame_imx.c \
     libplay/boards/imx/hal_midi_uart_imx.c \
+    libplay/boards/imx/hal_power_imx.c \
     libplay/boards/imx/hal_sai_imx.c \
     libplay/boards/imx/hal_sd_imx.c \
     libplay/boards/imx/hal_semc_imx.c \
@@ -61,6 +74,9 @@ LP_IMX_BOARD_SRC := \
     libplay/boards/imx/hal_usb_imx.c \
     libplay/boards/imx/hal_ws2812_imx.c
 
-LP_IMX_SRC := $(LP_IMX_COMMON_SRC) $(LP_IMX_BOARD_SRC)
+LP_IMX_FATFS_SRC := libplay/src/fatfs_bridge.c \
+    libplay/vendor/fatfs/ff.c libplay/vendor/fatfs/ffunicode.c
+LP_IMX_SRC := $(LP_IMX_COMMON_SRC) $(LP_IMX_BOARD_SRC) \
+    $(if $(filter 1,$(LP_IMX_FATFS)),$(LP_IMX_FATFS_SRC))
 # Applications choose whether midi_port.c is built with HAL_USB_MIDI=1.
 LP_IMX_MIDI_PORT_SRC := libplay/src/midi_port.c
