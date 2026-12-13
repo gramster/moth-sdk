@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* GPT1 timebase for Play RT and Play+: 24 MHz, 32 kHz, or IPG fallback. */
 #include "hal_time_imx.h"
+#include "hal_time_rate.h"
 #include "hal_timer.h"
 #include "play_hal.h"
 #include <stdint.h>
@@ -28,6 +29,7 @@ static uint32_t previous_ticks;
 static uint32_t fractional_ticks;
 static uint64_t elapsed_us;
 static uint32_t core_cycles_per_us;
+static uint32_t raw_cycles_per_us;
 static uint32_t core_hz;
 static uint32_t previous_cycles;
 static uint32_t fractional_cycles;
@@ -39,9 +41,8 @@ static uint32_t read32(uint32_t address)
     return *(volatile uint32_t *)(uintptr_t)address;
 }
 
-static uint32_t ipg_clock_hz(void)
+static uint32_t ahb_clock_hz(uint32_t cbcdr)
 {
-    uint32_t cbcdr = read32(CCM_BASE + 0x14u);
     uint32_t cbcmr = read32(CCM_BASE + 0x18u);
     uint32_t pll2 = 24000000u * ((read32(ANALOG_BASE + 0x30u) & 1u) ? 22u : 20u);
     uint32_t periph;
@@ -72,8 +73,42 @@ static uint32_t ipg_clock_hz(void)
             break;
         }
     }
-    periph /= ((cbcdr >> 10) & 7u) + 1u;
-    return periph / (((cbcdr >> 8) & 3u) + 1u);
+    return periph / (((cbcdr >> 10) & 7u) + 1u);
+}
+
+static uint32_t ipg_clock_hz(void)
+{
+    uint32_t cbcdr = read32(CCM_BASE + 0x14u);
+    return ahb_clock_hz(cbcdr) / (((cbcdr >> 8) & 3u) + 1u);
+}
+
+/* Decode the nominal core clock independently of DWT/GPT.
+ * Avoid reporting a PLL multiplier for a bypassed source. */
+uint32_t hal_time_imx_configured_hz(void)
+{
+    uint32_t cbcdr = read32(CCM_BASE + 0x14u);
+    uint32_t cbcmr = read32(CCM_BASE + 0x18u);
+    uint32_t pll = ANALOG_BASE + 0x30u;
+    if (cbcdr & (1u << 25)) {
+        switch ((cbcmr >> 12) & 3u) {
+        case 0u: pll = ANALOG_BASE + 0x10u; break;
+        case 1u: return ahb_clock_hz(cbcdr);
+        case 2u: break;
+        default: return 0u;
+        }
+    } else if (((cbcmr >> 18) & 3u) == 3u) {
+        pll = ANALOG_BASE;
+    }
+    if (read32(pll) & (1u << 16)) return 0u;
+    return ahb_clock_hz(cbcdr);
+}
+
+const char *hal_time_imx_reference(void)
+{
+    if (!gpt_hz) return "--";
+    if (gpt_hz == 24000000u) return "24M";
+    if (gpt_hz == 32768u) return "32K";
+    return "IPG";
 }
 
 static volatile uint32_t *gpt(uint32_t offset)
@@ -129,6 +164,7 @@ void hal_time_imx_init(void)
     fractional_ticks = 0u;
     elapsed_us = 0u;
     core_cycles_per_us = 0u;
+    raw_cycles_per_us = 0u;
     core_hz = 0u;
     calibration_error = 0u;
     DWT_DEMCR |= 1u << 24;
@@ -199,7 +235,10 @@ uint32_t hal_time_imx_calibrate_cycles_per_us(void)
         calibration_error = measured < 24u ? 3u : 4u;
         return 0u;
     }
-    core_cycles_per_us = measured;
+    raw_cycles_per_us = measured;
+    uint32_t selected_hz = hal_time_select_hz(gpt_hz, measured_hz,
+        gpt_hz == 32768u ? hal_time_imx_configured_hz() : 0u);
+    core_cycles_per_us = (selected_hz + 500000u) / 1000000u;
     if (gpt_hz == 32768u) {
         uint32_t ticks = *gpt(GPT_CNT);
         uint32_t delta = ticks - previous_ticks;
@@ -207,12 +246,13 @@ uint32_t hal_time_imx_calibrate_cycles_per_us(void)
         elapsed_us += scaled / gpt_hz;
         fractional_ticks = (uint32_t)(scaled % gpt_hz);
         previous_ticks = ticks;
-        core_hz = measured_hz;
+        core_hz = selected_hz;
         previous_cycles = DWT_CYCCNT;
         fractional_cycles = 0u;
     }
-    return measured;
+    return core_cycles_per_us;
 }
 
+uint32_t hal_time_imx_raw_cycles_per_us(void) { return raw_cycles_per_us; }
 uint32_t hal_time_imx_cycles_per_us(void) { return core_cycles_per_us; }
 uint32_t hal_time_imx_calibration_error(void) { return calibration_error; }

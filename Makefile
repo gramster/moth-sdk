@@ -240,7 +240,15 @@ fat32-layout-test: build/fat32-layout-test
 	./build/fat32-layout-test $(FAT32_TMP)/layouts/fat16.img 1
 	rm -rf $(FAT32_TMP)/layouts
 
-test: board-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test keypad-partial-test led-test-rt led-test-plus led-frame-imx-test ui-test \
+build/imx-time-rate-test: tests/test_time_rate.c libplay/boards/imx/hal_time_rate.h
+	@mkdir -p $(dir $@)
+	$(HOST) $< -o $@
+
+.PHONY: imx-time-rate-test
+imx-time-rate-test: build/imx-time-rate-test
+	./build/imx-time-rate-test
+
+test: board-test imx-time-rate-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test keypad-partial-test led-test-rt led-test-plus led-frame-imx-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:
