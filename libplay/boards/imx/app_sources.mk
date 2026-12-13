@@ -13,10 +13,12 @@ CFLAGS += -DLIBPLAY_FATFS=1
 endif
 LP_IMX_RT_APP_ORIGIN := 0x60020000
 LP_IMX_RT_FLASH_LENGTH := 0x1e0000
-# Physical RT boot currently preserves the first 1 KiB of the user-supplied
-# stock application and links Moth immediately after it.
-LP_IMX_RT_STOCK_BOOT_APP_ORIGIN := 0x60020400
-LP_IMX_RT_STOCK_BOOT_FLASH_LENGTH := 0x1dfc00
+# Reserve 1 KiB for an independently linked RT entry block.
+LP_IMX_RT_BUNDLE_APP_ORIGIN := 0x60020400
+LP_IMX_RT_BUNDLE_FLASH_LENGTH := 0x1dfc00
+# Compatibility aliases for older applications.
+LP_IMX_RT_STOCK_BOOT_APP_ORIGIN := $(LP_IMX_RT_BUNDLE_APP_ORIGIN)
+LP_IMX_RT_STOCK_BOOT_FLASH_LENGTH := $(LP_IMX_RT_BUNDLE_FLASH_LENGTH)
 LP_IMX_PLUS_APP_ORIGIN := 0x60030000
 LP_IMX_PLUS_FLASH_LENGTH := 0x1d0000
 

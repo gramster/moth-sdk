@@ -13,7 +13,10 @@ For the current cross-board API surface and K66-only calls still declared in
 the historical `play_hal.h`, see [API portability](docs/API_PORTABILITY.md).
 
 Moth's Lean build has been tested on physical Play RT and Play+ units.
-Use the stock-boot layout for RT and the Play+ layout for Plus. The boards
+Lean used a hybrid RT entry. Current Moth builds its own RT entry block
+and K66 companion from source. See the
+[Moth release guide](https://github.com/gramster/moth/blob/main/docs/IMX_RELEASE.md)
+for validation status and current packaging commands. The boards
 have distinct application origins and external RAM banks, exposed through
 `hal_board_info()` in `libplay/include/hal_board.h`. Each requires its own image.
 The i.MX backend uses keypad interrupt wakeups with foreground FIFO draining,
@@ -80,8 +83,8 @@ The plain RT image has returned to recovery on physical hardware. For the
 physically booted layout, link the application at `0x60020400` and pass
 `--rt-stock-boot` as well. This preserves the supplied stock application's
 first 1 KiB and branches from its reset entry to Moth. The stock PPF must
-contain the Play RT v1.6.0 boot block. Moth's matching build target is
-`m7-package-rt-stock-boot`.
+contain the Play RT v1.6.0 boot block. This legacy SDK option was used
+for bring-up. Moth's release workflow uses neither stock input option.
 The packager checks both source streams and rejects unsafe K66 flash
 configuration. The SDK does not bundle Polyend firmware; the output uses the
 user-supplied stock file.
