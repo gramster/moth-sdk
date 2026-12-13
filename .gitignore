@@ -2,3 +2,6 @@ build/
 libplay/*.a
 __pycache__/
 *.pyc
+# Stock downloads and locally assembled updates
+*.ppf
+*.ptf
