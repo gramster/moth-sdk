@@ -248,7 +248,15 @@ build/imx-time-rate-test: tests/test_time_rate.c libplay/boards/imx/hal_time_rat
 imx-time-rate-test: build/imx-time-rate-test
 	./build/imx-time-rate-test
 
-test: board-test imx-time-rate-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test keypad-partial-test led-test-rt led-test-plus led-frame-imx-test ui-test \
+build/imx-core-clock-test: tests/test_core_clock_imx.c libplay/boards/imx/hal_core_clock_imx.h
+	@mkdir -p $(dir $@)
+	$(HOST) $< -o $@
+
+.PHONY: imx-core-clock-test
+imx-core-clock-test: build/imx-core-clock-test
+	./build/imx-core-clock-test
+
+test: board-test imx-core-clock-test imx-time-rate-test midi-test midi-sync-test audio-out-test sgtl5000-test sample-wav-test fw-image-k66-test m7-image-test fat32-stream-test sd-io-test encoder-test knob-test knob15-test touch-test led-test keypad-partial-test led-test-rt led-test-plus led-frame-imx-test ui-test \
       custom-font-test fat32-test fat32-atomic-test fat32-layout-test flash-test screenshot-test font-test
 
 flash-test:

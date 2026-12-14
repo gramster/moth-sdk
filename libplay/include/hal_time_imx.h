@@ -7,6 +7,8 @@
  * DWT for microsecond resolution after calibration; poll at least once
  * per DWT wrap interval (about 8 seconds at a 500 MHz core clock). */
 void hal_time_imx_init(void);
+/* Prefer 32K after changing the core clock. Retain the IPG fallback. */
+void hal_time_imx_init_32k(void);
 
 /* Measure DWT against GPT1 for 10 ms (100 ms with the 32K fallback).
  * Returns the selected cycles/us, or zero on failure. With 32K the clock

@@ -7,6 +7,7 @@
 #include "hal_time_imx.h"
 #include "hal_boot_pad_marker_imx.h"
 #include "hal_power_imx.h"
+#include "hal_core_clock_imx.h"
 
 #if !defined(LIBPLAY_BOARD_RT) && !defined(LIBPLAY_BOARD_PLUS)
 #error "Select Play RT or Play+ for the i.MX runtime"
@@ -18,7 +19,12 @@ void hal_init(void)
     hal_debug_sub = 0u;
     hal_boot_pad_marker_imx(4u);
     hal_power_init_imx();
-    hal_time_imx_init();
+    /* Run from ITCM after SDRAM and the power latch are ready, before
+     * configuring timers, DMA or interrupts. */
+    if (hal_time_imx_configured_hz() == 528000000u && imx_try_600mhz())
+        hal_time_imx_init_32k();
+    else
+        hal_time_imx_init();
     hal_boot_pad_marker_imx(5u);
 #if defined(LIBPLAY_BOOT_TIME_RATIO_PROBE)
     /* Report observed DWT cycles per GPT tick as 16 pad bits, LSB first.

@@ -127,14 +127,14 @@ static void start_gpt(uint32_t control, uint32_t divider)
     *gpt(GPT_CR) = control;
 }
 
-void hal_time_imx_init(void)
+static void init_timebase(int prefer_32k)
 {
     *(volatile uint32_t *)(uintptr_t)0x400fc06cu |= 0x00f00000u;
     start_gpt(GPT_RUN, 1u);
     gpt_hz = 24000000u;
     uint32_t initial = *gpt(GPT_CNT);
     for (volatile uint32_t i = 0u; i < 100000u; ++i) { }
-    int oscillator_stopped = *gpt(GPT_CNT) == initial;
+    int oscillator_stopped = prefer_32k || *gpt(GPT_CNT) == initial;
 #if defined(LIBPLAY_TIME_FORCE_IPG) || defined(LIBPLAY_TIME_FORCE_32K)
     oscillator_stopped = 1;
 #endif
@@ -172,6 +172,12 @@ void hal_time_imx_init(void)
     previous_cycles = DWT_CYCCNT;
     fractional_cycles = 0u;
 }
+
+void hal_time_imx_init(void) { init_timebase(0); }
+
+/* After switching to 600 MHz the nominal 24 MHz input can advance yet
+ * produce a calibration above 1200 MHz. Use the independent 32K source. */
+void hal_time_imx_init_32k(void) { init_timebase(1); }
 
 uint64_t hal_micros(void)
 {
