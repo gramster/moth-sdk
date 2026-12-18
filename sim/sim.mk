@@ -47,7 +47,8 @@ SIM_SDK_SRC := libplay/src/hal_ui.c libplay/src/hal_ui_font.c libplay/src/ui_fon
                libplay/src/midi.c libplay/src/midi_port.c libplay/src/fat32.c \
                libplay/src/hal_touch.c \
                libplay/src/sd_io.c libplay/src/sample_wav.c \
-               libplay/src/midi_sync_core.c libplay/src/hal_midi_sync.c
+               libplay/src/midi_sync_core.c libplay/src/hal_midi_sync.c \
+               libplay/src/hal_fw_update.c libplay/src/fw_image_k66.c
 SIM_OWN_SRC := $(SIM_EVE_SRC) sim/sim_font.c sim/sim_hal.c sim/sim_midi.c \
                sim/sim_png.c sim/sim_panel.c sim/sim_main.c sim/sim_audio.c \
                sim/sim_display.c

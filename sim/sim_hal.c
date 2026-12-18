@@ -525,6 +525,7 @@ int hal_sd_write_block(uint32_t block, const void *src)
  * block and step() reports done.  The app's one-block-per-step loop still
  * runs unchanged. */
 volatile uint32_t hal_sd_dbg[16];
+volatile uint32_t hal_sd_init_sub, hal_sd_init_rc;
 
 int hal_sd_write_block_start(hal_sd_block_t *b, uint32_t block,
                              const void *src, uint32_t budget_us)
